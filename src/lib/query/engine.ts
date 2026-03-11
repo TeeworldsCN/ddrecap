@@ -437,8 +437,8 @@ GROUP BY t.ID ORDER BY Num DESC LIMIT 1;`,
 	/** mapper special */
 	const mapperMaps = maps
 		.filter((map) => {
-			const releaseDate = map.release?.slice(0, 4);
-			return releaseDate == year.toString();
+			const releaseDate = DateTime.fromSeconds(map.release || 0, { zone: 'Europe/Berlin' });
+			return releaseDate.year == year;
 		})
 		.filter((map) => {
 			const mappers = map.mapper

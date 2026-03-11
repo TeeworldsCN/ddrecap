@@ -9,7 +9,7 @@ export type MapList = {
 	points: number;
 	difficulty: number;
 	mapper: string;
-	release: string;
+	release: number;
 	width: number;
 	height: number;
 	tiles: string[];
