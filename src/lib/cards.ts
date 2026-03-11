@@ -806,7 +806,7 @@ const generateCardsInternal = async (
 				},
 				{
 					type: 'b',
-					text: m.card_finishes_verse_2_period({ period: d.mhr[0] }),
+					text: m.card_finishes_verse_2_period({ period: d.mhr[0] as any }),
 					bg: '#fdd300',
 					color: '#000',
 					rotation: 4,
