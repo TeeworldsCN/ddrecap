@@ -1,13 +1,12 @@
 import { decodeAsciiURIComponent } from '$lib/link';
 import { decodeBase64Url } from '$lib/base64url';
-import { CURRENT_YEAR } from '$lib/consts';
-import { getDatabaseTime, getPoints } from '$lib/server/db.js';
+import { CURRENT_YEAR, DDQUERY_URL } from '$lib/consts';
 
 export const load = async ({ url, parent }) => {
 	let year = parseInt(url.searchParams.get('y') || CURRENT_YEAR.toString());
 	let name = decodeAsciiURIComponent(url.searchParams.get('n') || '');
 	let tz = url.searchParams.get('t') || 'utc+0';
-	let databaseTime = getDatabaseTime();
+	let databaseTime = 0;
 
 	let code = url.searchParams.get('code');
 
@@ -26,15 +25,19 @@ export const load = async ({ url, parent }) => {
 	let player;
 
 	try {
-		const points = getPoints(name);
-		if (!points) {
+		// ddquery owns the data now: one tiny ladder lookup for the player's
+		// all-time points, which doubles as the "does this player exist" check
+		const r = await fetch(`${DDQUERY_URL}/points?name=${encodeURIComponent(name)}`);
+		if (r.status === 404) {
 			const error = `404 - ${name} NO RECORDS`;
 			return { databaseTime, year, error, tz, ...(await parent()) };
 		}
-
+		if (!r.ok) throw new Error(`ddquery: HTTP ${r.status}`);
+		const info = (await r.json()) as { name: string; points: number; snapshot: number };
+		databaseTime = info.snapshot;
 		player = {
-			name: name,
-			points: points
+			name: info.name,
+			points: info.points
 		};
 	} catch (e) {
 		console.error(e);

@@ -1,11 +1,8 @@
 import type { MapList } from '$lib/server/fetches/maps';
 import { DateTime, Duration } from 'luxon';
-import { unpack } from 'msgpackr';
+import { DDQUERY_URL } from '$lib/consts';
 
 type BindParams = (number | string | null)[] | Record<string, number | string | null>;
-
-const b2s = (bytes: Uint8Array) =>
-	bytes.reduce((str, byte) => str + byte.toString(16).padStart(2, '0'), '');
 
 export type YearlyData = {
 	/** first finish [map, timestamp, years] */
@@ -78,18 +75,14 @@ export const query = async (
 	name: string,
 	year: number,
 	tz: string,
-	dbTime: number,
 	progress: (progress: number) => void
 ) => {
-	progress(20);
-	const playerData = await fetch(`/download/${encodeURIComponent(name)}?v=${dbTime}`);
-	progress(30);
-	const playerDataBuffer = await playerData.arrayBuffer();
-	progress(40);
-	const unpacked: {
-		races: [string, number, number, string][];
-		teamRaces: [Uint8Array, string, number, string, number][];
-	} = unpack(playerDataBuffer as any);
+	progress(15);
+	// One NDJSON stream per player from ddquery: a `_player` header with the row
+	// counts, then {"r":[map,time,ts,server]} and {"t":[team,name,map,time,ts]}
+	// rows. Rows are inserted as they arrive, so nothing is buffered.
+	const res = await fetch(`${DDQUERY_URL}/player?name=${encodeURIComponent(name)}`);
+	if (!res.ok || !res.body) throw new Error(`player dump: HTTP ${res.status}`);
 
 	const mapLookup: Record<string, MapList[0]> = {};
 
@@ -117,12 +110,6 @@ export const query = async (
 			Timestamp INTEGER
 		);
 
-		CREATE INDEX maps_map_idx ON maps(Map);
-		CREATE INDEX maps_timestamp_idx ON maps(Timestamp);
-		CREATE INDEX race_map_idx ON race(Map);
-		CREATE INDEX race_timestamp_idx ON race(Timestamp);
-		CREATE INDEX teamrace_map_idx ON teamrace(Map);
-		CREATE INDEX teamrace_timestamp_idx ON teamrace(Timestamp);
 	`);
 
 	db.run('BEGIN TRANSACTION');
@@ -130,17 +117,40 @@ export const query = async (
 	const insertRaceStmt = db.prepare(
 		'INSERT INTO race (Map, Time, Timestamp, Server) VALUES (?, ?, ?, ?)'
 	);
-	for (const race of unpacked.races) {
-		insertRaceStmt.run(race);
-	}
-	insertRaceStmt.free();
-
 	const insertTeamRaceStmt = db.prepare(
 		'INSERT INTO teamrace (ID, Name, Map, Time, Timestamp) VALUES (?, ?, ?, ?, ?)'
 	);
-	for (const teamrace of unpacked.teamRaces) {
-		insertTeamRaceStmt.run([b2s(teamrace[0]), ...teamrace.slice(1)]);
+	{
+		const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+		let buf = '';
+		let total = 0;
+		let got = 0;
+		for (;;) {
+			const { value, done } = await reader.read();
+			if (done) break;
+			buf += value;
+			let i: number;
+			while ((i = buf.indexOf('\n')) >= 0) {
+				const line = buf.slice(0, i);
+				buf = buf.slice(i + 1);
+				if (!line) continue;
+				const obj = JSON.parse(line);
+				if (obj._player) {
+					total = obj._player.races + obj._player.team_races;
+					progress(20);
+					continue;
+				}
+				if (obj.r) insertRaceStmt.run(obj.r);
+				else if (obj.t) insertTeamRaceStmt.run(obj.t);
+				else continue;
+				got++;
+				if ((got & 8191) === 0) {
+					progress(20 + Math.min(27, (got / Math.max(1, total)) * 27));
+				}
+			}
+		}
 	}
+	insertRaceStmt.free();
 	insertTeamRaceStmt.free();
 
 	const insertMapStmt = db.prepare(
@@ -153,13 +163,30 @@ export const query = async (
 			map.points,
 			map.difficulty,
 			map.mapper,
-			DateTime.fromISO(map.release + 'Z').toSeconds() || 0
+			// /api/maps has shipped a unix timestamp here for a while; accept both
+			typeof map.release === 'number'
+				? map.release
+				: DateTime.fromISO(String(map.release) + 'Z').toSeconds() || 0
 		]);
 		mapLookup[map.name] = map;
 	}
 	insertMapStmt.free();
 
 	db.run('COMMIT');
+
+	// indexes after the bulk insert: building them once beats maintaining them
+	// while 300k rows stream in
+	db.run(`
+		CREATE INDEX maps_map_idx ON maps(Map);
+		CREATE INDEX maps_timestamp_idx ON maps(Timestamp);
+		CREATE INDEX race_map_idx ON race(Map);
+		CREATE INDEX race_timestamp_idx ON race(Timestamp);
+		CREATE INDEX teamrace_map_idx ON teamrace(Map);
+		CREATE INDEX teamrace_timestamp_idx ON teamrace(Timestamp);
+		-- without this, a player's team ids get turned into a nested loop over
+		-- the whole teamrace table (~n_teams x n_team_rows)
+		CREATE INDEX teamrace_id_idx ON teamrace(ID);
+	`);
 	progress(50);
 
 	let queryCount = 0;
@@ -386,7 +413,9 @@ SELECT r.Map, r.Time, r.Timestamp FROM maps m JOIN
 	const lf = lfList[0] as [string, number, number];
 
 	const graph_lf = lfList
-		.filter((m) => !mapLookup[m[0]] || !mapLookup[m[0]].tiles.includes('BONUS'))
+		// a map can be missing from the list, and one of them (Killa3) ships
+		// without a `tiles` field at all — neither may crash the worker
+		.filter((m) => !(mapLookup[m[0]]?.tiles ?? []).includes('BONUS'))
 		.slice(0, 4)
 		.map((m) => {
 			return { map: m[0], time: m[1] };

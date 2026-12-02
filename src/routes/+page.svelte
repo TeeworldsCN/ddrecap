@@ -322,12 +322,19 @@
 				data: Partial<YearlyData>;
 			}>((resolve) => {
 				let queryWorker = new QueryWorker();
+				// a worker that throws used to hang the loading screen forever
+				queryWorker.onerror = (ev) => {
+					// an uncaught worker error used to leave the loading screen
+					// spinning forever; show the failure instead
+					console.error('recap worker failed', ev);
+					loadingProgress = -1;
+					error = true;
+				};
 				queryWorker.postMessage({
 					maps,
 					name,
 					year: data.year,
-					tz: data.tz,
-					dbTime: data.databaseTime
+					tz: data.tz
 				});
 				queryWorker.onmessage = (e) => {
 					if (e.data.type == 'progress') {
