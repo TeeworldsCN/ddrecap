@@ -603,8 +603,8 @@ const generateCardsInternal = async (
 					text: m.card_returning_voyage_verse_6()
 				}
 			],
-			background: '/assets/yearly/lf.png',
-			mapper: mapFormat('Lavender Forest')
+			background: '/assets/yearly/castle-echos.png',
+			mapper: mapFormat('Castle Echos')
 		});
 	}
 
@@ -781,8 +781,8 @@ const generateCardsInternal = async (
 			case 'dawn':
 			case 'morning':
 				bg = {
-					background: '/assets/yearly/s.png',
-					mapper: mapFormat('Spoon')
+					background: '/assets/yearly/springlobe-4.png',
+					mapper: mapFormat('Springlobe 4')
 				};
 				break;
 			case 'afternoon':
@@ -864,8 +864,8 @@ const generateCardsInternal = async (
 				{ type: 't', text: m.card_ring_verse_2({ days: played, total: day.length }) },
 				{ type: 't', text: m.card_ring_verse_3({ streak }) }
 			],
-			background: '/assets/yearly/sp.png',
-			mapper: mapFormat('Starlit Peaks')
+			background: '/assets/yearly/2024.png',
+			mapper: mapFormat('2024')
 		});
 	}
 
@@ -925,8 +925,8 @@ const generateCardsInternal = async (
 				{ type: 't', text: m.card_session_verse_2({ date: date(new Date(start * 1000), tz, locale) }) },
 				{ type: 't', text: m.card_session_verse_3({ maps }) }
 			],
-			background: '/assets/yearly/w.png',
-			mapper: mapFormat('willow')
+			background: '/assets/yearly/chill-wood.png',
+			mapper: mapFormat('Chill Wood')
 		});
 	}
 
