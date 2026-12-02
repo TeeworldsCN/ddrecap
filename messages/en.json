@@ -18,17 +18,24 @@
 	"card_finishes_verse_1": "You've been on fire this year, crossing the finish line a total of",
 	"card_finishes_verse_2": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "Out of those, <span class=\"text-orange-400\">{count} times</span> happened",
 				"plural=one": "Out of those, <span class=\"text-orange-400\">{count} time</span> happened"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_finishes_verse_2_period": [
 		{
-			"declarations": ["input period"],
+			"declarations": [
+				"input period"
+			],
 			"match": {
 				"period=afternoon": "in the afternoon",
 				"period=dawn": "before dawn",
@@ -37,7 +44,9 @@
 				"period=morning": "in the morning",
 				"period=night": "at night"
 			},
-			"selectors": ["period"]
+			"selectors": [
+				"period"
+			]
 		}
 	],
 	"card_finishes_verse_3": "Does this time hold special significance for you?",
@@ -51,36 +60,53 @@
 	"card_map_type_verse_1": "Your most played map type is",
 	"card_map_type_verse_2": [
 		{
-			"declarations": ["input count", "input type", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"input type",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "This year, you've crossed the finish line of {type} maps <span class=\"font-semibold text-orange-400\">{count} times</span>",
 				"plural=one": "This year, you've crossed the finish line of {type} maps <span class=\"font-semibold text-orange-400\">{count} time</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_map_type_verse_fun": "You seem to have discovered the true way to play DDNet",
 	"card_map_verse_1": "Your most played map is",
 	"card_map_verse_2": [
 		{
-			"declarations": ["input finishes", "local plural = finishes: plural"],
+			"declarations": [
+				"input finishes",
+				"local plural = finishes: plural"
+			],
 			"match": {
 				"plural=*": "You crossed its finish line <span class=\"font-semibold text-orange-400\">{finishes} times</span>. You must have a soft spot for this map!",
 				"plural=one": "You crossed its finish line <span class=\"font-semibold text-orange-400\">{finishes} time</span>. You must have a soft spot for this map!"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_monthly_verse_1": "Your most active month is",
 	"card_monthly_verse_2": "You've spent <span class=\"font-semibold text-orange-400\">{percent}</span> of your playtime in this month",
 	"card_new_map_verse_1": [
 		{
-			"declarations": ["input completed", "input total", "local plural = total: plural"],
+			"declarations": [
+				"input completed",
+				"input total",
+				"local plural = total: plural"
+			],
 			"match": {
 				"plural=*": "Among the <span class=\"text-orange-400\">{total} new challenging maps</span> released this year,<br>you successfully completed <span class=\"font-semibold text-orange-400\">{completed}</span> of them",
 				"plural=one": "Among the <span class=\"text-orange-400\">{total} new challenging map</span> released this year,<br>you successfully completed <span class=\"font-semibold text-orange-400\">{completed}</span> of them"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_new_map_verse_2": "This means you achieved a finish rate of",
@@ -155,23 +181,33 @@
 	"card_team_verse_1": "Every team race needs a trusty teammate!",
 	"card_team_verse_2": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "is your best buddy.<br>You've finished together <span class=\"font-semibold text-orange-400\">{count} times</span>",
 				"plural=one": "is your best buddy.<br>You've finished together <span class=\"font-semibold text-orange-400\">{count} time</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_team_verse_3": "Additionally,",
 	"card_team_verse_4": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "is your second most teamed player. You've finished together <span class=\"font-semibold text-orange-400\">{count} times</span>",
 				"plural=one": "is your second most teamed player. You've finished together <span class=\"font-semibold text-orange-400\">{count} time</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"format_dhms": "",
@@ -219,6 +255,7 @@
 	"title_level_designer": "Level Designer",
 	"title_live_and_learn": "Live and Learn",
 	"title_lone_wolf": "Lone Wolf",
+	"title_long_haul": "Six Hours Later",
 	"title_map_explorer": "Map Explorer",
 	"title_map_master": "Map Master",
 	"title_monthly": "Calendar Crusher",
@@ -260,44 +297,64 @@
 	"title_grandma_visitor": "Grandma Visitor",
 	"title_to_the_moon": "To the Moon",
 	"title_floor_is_lava": "Floor is Lava",
-"unit_days": [
-	{
-		"declarations": ["input count", "local plural = count: plural"],
-		"match": {
-			"plural=*": "{count} days",
-			"plural=one": "{count} day"
-		},
-		"selectors": ["plural"]
-	}
-],
+	"unit_days": [
+		{
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
+			"match": {
+				"plural=*": "{count} days",
+				"plural=one": "{count} day"
+			},
+			"selectors": [
+				"plural"
+			]
+		}
+	],
 	"unit_maps": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} maps",
 				"plural=one": "{count} map"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"unit_times": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} times",
 				"plural=one": "{count} time"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"unit_years": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} years",
 				"plural=one": "{count} year"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	]
 }

@@ -156,6 +156,9 @@ export const generateCards = async (
 	return cards;
 };
 
+/** how many bars the sitting chart will draw before it starts bucketing */
+const BAR_LIMIT = 160;
+
 const generateCardsInternal = async (
 	getPlayerSkin: (name: string) => Promise<Skin>,
 	maps: {
@@ -200,6 +203,35 @@ const generateCardsInternal = async (
 			[names[i], names[j]] = [names[j], names[i]];
 		}
 		return names.slice(0, num);
+	};
+
+	/**
+	 * One bar per finish stops scaling: a sitting can hold thousands of them, and
+	 * that many animated rects locks the tab up for a minute. Two rules decide
+	 * what merges:
+	 *
+	 * - visual distance: a bar is drawn at least MIN_BAR_PX wide, so a gap
+	 *   narrower than that is already touching it on screen. Nothing is lost by
+	 *   merging it, and everything is gained by not drawing it: thousands of
+	 *   finishes a few minutes apart are one solid stretch, and should look like
+	 *   one.
+	 * - the count limit: past that, the smallest gaps go first, so the strip
+	 *   keeps its shape instead of dissolving into a smear.
+	 */
+	const mergeBars = (runs: [number, number][], limit: number): [number, number][] => {
+		if (runs.length <= limit) return runs;
+		// the axis is 420 units wide on a 512 card and bars are never under 4px
+		let threshold = 4.5 / 420;
+		for (;;) {
+			const merged: [number, number][] = [];
+			for (const run of runs) {
+				const last = merged[merged.length - 1];
+				if (last && run[0] - last[1] < threshold) last[1] = Math.max(last[1], run[1]);
+				else merged.push([run[0], run[1]]);
+			}
+			if (merged.length <= limit || threshold >= 1) return merged;
+			threshold *= 1.7;
+		}
 	};
 
 	const generateSwarm = (names: string[], mode: 'player' | 'skin') => {
@@ -896,18 +928,20 @@ const generateCardsInternal = async (
 				? dayMonth(new Date(Math.round(ts) * 1000), tz, locale)
 				: time(new Date(Math.round(ts) * 1000), tz, locale);
 
-		// a marathon evening earns a badge; a calendar day in the chair earns another
+		// a long evening earns a badge; a whole day in the chair earns a worse one
 		const titles: { bg: string; color: string; text: string }[] = [];
 		if (span >= 24 * 3600) {
 			titles.push({ bg: '#2b2d42', color: '#fff', text: m.title_insomnia() });
 		} else if (span >= 12 * 3600) {
 			titles.push({ bg: '#9d0208', color: '#fff', text: m.title_unhealthy() });
+		} else if (span >= 6 * 3600) {
+			titles.push({ bg: '#b45309', color: '#fff', text: m.title_long_haul() });
 		}
 
 		allTitles.push(...titles);
 		cards.push({
 			titles,
-			bars: d.bsb,
+			bars: mergeBars(d.bsb, BAR_LIMIT),
 			ticks: [0, 1 / 3, 2 / 3, 1].map((x) => ({
 				x,
 				label: at(start + span * x)
@@ -917,7 +951,7 @@ const generateCardsInternal = async (
 				{ type: 't', text: m.card_session_verse_1() },
 				{
 					type: 'b',
-					text: durationFull(span, locale, m),
+					text: span >= 86400 ? durationMinutes(span, locale, m) : durationFull(span, locale, m),
 					bg: '#fdd300',
 					color: '#000',
 					rotation: 3
