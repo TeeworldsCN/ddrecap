@@ -857,7 +857,7 @@
 		style:font-size="{fontSize}px"
 		style:--tilt="{tilt}deg"
 		class:is-current={id == currentCard}
-		class:is-revealed={deckRevealed && id == currentCard}
+		class:is-revealed={deckRevealed && showContent && id == currentCard}
 		class:is-past={id < currentCard}
 		class:is-future={id > currentCard}
 		class:near={Math.abs(id - currentCard) <= 1}
