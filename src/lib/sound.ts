@@ -33,13 +33,18 @@ type Cue = {
 	trim?: number;
 };
 
-/** major pentatonic, so a run of achievements climbs instead of clashing */
-const LADDER = [0, 2, 4, 7, 9, 12, 14, 16];
+/**
+ * Achievements climb one octave of the major scale (8 distinct steps: 0, 2, 4,
+ * 5, 7, 9, 11, 12 semitones) and then wrap. An earlier ladder stacked a further
+ * octave every eight badges, which put the dozenth badge at 4.7kHz — a whistle,
+ * not a reward. Now the whole climb lives between 892Hz and 1.7kHz.
+ */
+const LADDER = [0, 2, 4, 5, 7, 9, 11, 12];
 
 const CUES = {
 	swipeIn: { kind: 'swish', variant: 'in', trim: 0.7 },
 	swipeOut: { kind: 'swish', variant: 'out', trim: 0.7 },
-	badge: { kind: 'chime', variant: 'glint', opts: { key: 'D' }, trim: 1.7 },
+	badge: { kind: 'chime', variant: 'glint', opts: { key: 'D', pitch: -28 }, trim: 1.7 },
 	tap: { kind: 'tick', variant: 'ui', trim: 0.9 }
 } satisfies Record<string, Cue>;
 
@@ -98,7 +103,7 @@ export function unlock() {
 		queue.unshift({ name: 'swipeIn', semis: 0 }, { name: 'swipeOut', semis: 0 });
 		queue.push({ name: 'tap', semis: 0 });
 		for (const semis of LADDER) queue.push({ name: 'badge', semis });
-		queue.push({ name: 'badge', semis: 12 + LADDER[LADDER.length - 1] });
+		queue.push({ name: 'badge', semis: LADDER[LADDER.length - 1] });
 		pump();
 	}
 	if (ctx.state !== 'running') void ctx.resume();
@@ -189,8 +194,7 @@ export const chip = () => {};
  * far. Eight steps up the pentatonic, then the next octave.
  */
 export const press = (at: number, step: number) => {
-	const semis = LADDER[step % LADDER.length] + 12 * Math.floor(step / LADDER.length);
-	play('badge', at, 1, semis);
+	play('badge', at, 1, LADDER[step % LADDER.length]);
 };
 export const tap = () => play('tap');
 export const bell = () => {};
@@ -214,6 +218,16 @@ export async function renderKit(): Promise<Record<string, string>> {
 		const c = cue as Cue;
 		const rendered = renderSfx(c.kind, { ...c.opts, variant: c.variant, seed: 1 }, 48000);
 		out[name] = encodeWav(rendered.L, rendered.R, rendered.sr);
+	}
+	// the ends of the achievement ladder, which the player transposes per badge
+	const badge = CUES.badge as Cue;
+	for (const semis of [0, LADDER[LADDER.length - 1]]) {
+		const rendered = renderSfx(
+			badge.kind,
+			{ ...badge.opts, variant: badge.variant, pitch: (badge.opts?.pitch ?? 0) + semis, seed: 1 },
+			48000
+		);
+		out[`badge+${semis}`] = encodeWav(rendered.L, rendered.R, rendered.sr);
 	}
 	return out;
 }
