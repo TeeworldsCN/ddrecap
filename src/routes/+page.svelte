@@ -130,6 +130,11 @@
 		backFootPosition: '9%, 12%'
 	};
 
+	// how many cards either side of the current one keep the animated
+	// "past"/"future" pose. Everything further away sits still: restyling and
+	// animating twenty-eight cards on every flip was most of the jank.
+	const NEAR = 1;
+
 	const easeInOut = (t: number) => {
 		return t < 0.5 ? 4 * t * t * t : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1;
 	};
@@ -177,12 +182,25 @@
 		}
 	};
 
+	// Card geometry does not change while the deck moves, so measure it once and
+	// remember it. Reading `offsetTop` inside the key handler forced a sync
+	// style+layout of all twenty-eight cards (16ms) before the flip even started.
+	let deckGeometry: { tops: number[]; height: number } | null = null;
+	const forgetDeckGeometry = () => {
+		deckGeometry = null;
+	};
+	const measureDeck = () => {
+		const cards = Array.from(document.querySelectorAll<HTMLElement>('.deck .card'));
+		if (!cards.length) return;
+		deckGeometry = { tops: cards.map((card) => card.offsetTop), height: cards[0].clientHeight };
+	};
+
 	const scrollToCard = (id: number, totalTime: number = 760, easing = settle) => {
-		const card = document.querySelector(`#card-${id}`) as HTMLDivElement;
-		if (scrollRoot && card) {
-			const targetTop = card.offsetTop - (window.innerHeight - card.clientHeight) / 2;
-			scorllToPos(targetTop, totalTime);
-		}
+		if (!scrollRoot) return;
+		if (!deckGeometry) measureDeck();
+		const top = deckGeometry?.tops[id];
+		if (top == null) return;
+		scorllToPos(top - (window.innerHeight - deckGeometry!.height) / 2, totalTime);
 	};
 
 	// Every cue a card owns is scheduled the moment it becomes current, with the
@@ -387,6 +405,7 @@
 		const activate = () => {
 			if (typeof ResizeObserver !== 'undefined') {
 				observer = new ResizeObserver(() => {
+					forgetDeckGeometry();
 					const width = element.clientWidth;
 					if (width < maxWidth) {
 						fontSize = refFontSize * (width / maxWidth);
@@ -918,8 +937,9 @@
 		style:--tilt="{tilt}deg"
 		class:is-current={id == currentCard}
 		class:is-revealed={deckRevealed && showContent && id == currentCard}
-		class:is-past={id < currentCard}
-		class:is-future={id > currentCard}
+		class:is-past={id < currentCard && currentCard - id <= NEAR}
+		class:is-future={id > currentCard && id - currentCard <= NEAR}
+		class:is-far={Math.abs(id - currentCard) > NEAR}
 		class:near={Math.abs(id - currentCard) <= 1}
 		class:z-10={id == currentCard}
 	>
@@ -1750,6 +1770,20 @@
 	.card.is-past {
 		transform: translate3d(-2%, -18%, 0) rotate(calc(var(--tilt) * -1.4)) scale(0.82);
 		opacity: 0.14;
+	}
+
+	/* out of the window: no transition at all, so nothing off-screen is
+	   re-styled or re-rasterised while the deck moves */
+	.card.is-far {
+		transform: translate3d(0, 34%, 0) scale(0.78);
+		opacity: 0.06;
+		transition: none;
+	}
+
+	/* style containment so a card's own class flip cannot invalidate its
+	   twenty-seven siblings */
+	.card {
+		contain: layout style;
 	}
 
 	/* below the fold: the next one waits, small and tipped the other way */

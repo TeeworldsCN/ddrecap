@@ -101,34 +101,38 @@ body {
 	height: 150vmax;
 	margin: -75vmax 0 0 -75vmax;
 	border-radius: 50%;
-	will-change: transform;
 }
 
+/* The light used to drift and scale. A 150vmax gradient repainting its scale
+   every frame costs more than everything else on the page together — it held
+   the whole recap at 15fps — so the layers now sit still and only breathe. An
+   opacity animation is a blend the compositor already does, and two glows on
+   different periods still shift the room over a minute. */
 .ambient-glow-a {
 	background: radial-gradient(circle, rgb(21 68 130 / 0.5) 0%, transparent 58%);
-	animation: ambient-drift-a 46s ease-in-out infinite alternate;
+	animation: ambient-breathe-a 46s ease-in-out infinite alternate;
 }
 
 .ambient-glow-b {
 	background: radial-gradient(circle, rgb(253 211 0 / 0.13) 0%, transparent 55%);
-	animation: ambient-drift-b 64s ease-in-out infinite alternate;
+	animation: ambient-breathe-b 64s ease-in-out infinite alternate;
 }
 
-@keyframes ambient-drift-a {
+@keyframes ambient-breathe-a {
 	from {
-		transform: translate3d(-14%, -9%, 0) scale(1);
+		opacity: 0.55;
 	}
 	to {
-		transform: translate3d(12%, 10%, 0) scale(1.18);
+		opacity: 1;
 	}
 }
 
-@keyframes ambient-drift-b {
+@keyframes ambient-breathe-b {
 	from {
-		transform: translate3d(16%, 12%, 0) scale(1.2);
+		opacity: 1;
 	}
 	to {
-		transform: translate3d(-12%, -10%, 0) scale(1);
+		opacity: 0.4;
 	}
 }
 
