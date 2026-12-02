@@ -34,12 +34,12 @@ type Cue = {
 };
 
 /**
- * Achievements climb one octave of the major scale (8 distinct steps: 0, 2, 4,
- * 5, 7, 9, 11, 12 semitones) and then wrap. An earlier ladder stacked a further
- * octave every eight badges, which put the dozenth badge at 4.7kHz — a whistle,
- * not a reward. Now the whole climb lives between 892Hz and 1.7kHz.
+ * Achievements climb one semitone at a time, up to an octave, and then hold at
+ * the top. It must never wrap: `step % 8` used to send the ninth badge back to
+ * the root an octave down, which is heard as a run that is out of order.
  */
-const LADDER = [0, 2, 4, 5, 7, 9, 11, 12];
+const LADDER_STEPS = 12;
+const ladderPitch = (step: number) => Math.min(Math.max(step, 0), LADDER_STEPS - 1);
 
 const CUES = {
 	swipeIn: { kind: 'swish', variant: 'in', trim: 0.7 },
@@ -102,8 +102,9 @@ export function unlock() {
 		// including the achievement ladder, so no badge ever renders on the event
 		queue.unshift({ name: 'swipeIn', semis: 0 }, { name: 'swipeOut', semis: 0 });
 		queue.push({ name: 'tap', semis: 0 });
-		for (const semis of LADDER) queue.push({ name: 'badge', semis });
-		queue.push({ name: 'badge', semis: LADDER[LADDER.length - 1] });
+		for (let step = 0; step < LADDER_STEPS; step++) {
+			queue.push({ name: 'badge', semis: ladderPitch(step) });
+		}
 		pump();
 	}
 	if (ctx.state !== 'running') void ctx.resume();
@@ -194,7 +195,7 @@ export const chip = () => {};
  * far. Eight steps up the pentatonic, then the next octave.
  */
 export const press = (at: number, step: number) => {
-	play('badge', at, 1, LADDER[step % LADDER.length]);
+	play('badge', at, 1, ladderPitch(step));
 };
 export const tap = () => play('tap');
 export const bell = () => {};
@@ -221,7 +222,7 @@ export async function renderKit(): Promise<Record<string, string>> {
 	}
 	// the ends of the achievement ladder, which the player transposes per badge
 	const badge = CUES.badge as Cue;
-	for (const semis of [0, LADDER[LADDER.length - 1]]) {
+	for (let semis = 0; semis < LADDER_STEPS; semis++) {
 		const rendered = renderSfx(
 			badge.kind,
 			{ ...badge.opts, variant: badge.variant, pitch: (badge.opts?.pitch ?? 0) + semis, seed: 1 },

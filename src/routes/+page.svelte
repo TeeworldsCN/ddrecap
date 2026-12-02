@@ -183,7 +183,9 @@
 			// the summary *is* the achievements, so it is voiced with the same cue:
 			// the whole ladder, played back as one run
 			const all = totalCards?.titles ?? [];
-			all.slice(0, 12).forEach((_, i) => sfxPress(0.45 + i * 0.085, offset + i));
+			// from the root, never from wherever the cards left off: continuing the
+			// global count here started the summary above the ladder and fell back
+			all.slice(0, 12).forEach((_, i) => sfxPress(0.45 + i * 0.085, i));
 			return;
 		}
 
