@@ -400,6 +400,114 @@
 		timer = null;
 	};
 
+	// The year as a ring, on a canvas. It used to be 365 <line> elements, each
+	// with its own opacity transition — one animated layer per day, which is
+	// what made this card the heaviest to move. Same geometry, same colours,
+	// same 1.8s sweep, drawn in one place.
+	const ringPainter: Action<HTMLCanvasElement, { day: number[]; show: boolean }> = (
+		canvas,
+		params
+	) => {
+		let current = params;
+		let frame = 0;
+		let started = 0;
+
+		/** expo out, the curve the CSS ring used */
+		const ease = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+
+		const paint = (now: number) => {
+			const ctx = canvas.getContext('2d');
+			if (!ctx) return;
+			const size = canvas.clientWidth || 512;
+			const dpr = Math.min(2, window.devicePixelRatio || 1);
+			const want = Math.round(size * dpr);
+			if (canvas.width !== want) {
+				canvas.width = want;
+				canvas.height = want;
+			}
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			ctx.clearRect(0, 0, size, size);
+
+			const scale = size / 512;
+			const centre = 256 * scale;
+			const elapsed = current.show ? now - started : 0;
+
+			// the dark plate under the ticks, in over 520ms
+			const disc = current.show ? ease(Math.min(1, elapsed / 520)) : 0;
+			if (disc > 0) {
+				ctx.globalAlpha = disc;
+				ctx.fillStyle = 'rgba(6,9,14,0.62)';
+				ctx.beginPath();
+				ctx.arc(centre, centre, 240 * scale, 0, Math.PI * 2);
+				ctx.fill();
+			}
+
+			const day = current.day;
+			const n = day.length || 1;
+			ctx.lineCap = 'round';
+			ctx.lineWidth = 3 * scale;
+
+			// group by colour and alpha bucket: 365 individual strokes with a
+			// state change each would defeat the point of moving this off the DOM
+			const buckets = new Map<string, number[]>();
+			for (let i = 0; i < day.length; i++) {
+				const count = day[i];
+				// one day fades in over 300ms, starting along the sweep
+				const delay = (i * 1800) / n;
+				const fade = current.show ? Math.min(1, Math.max(0, (elapsed - delay) / 300)) : 0;
+				if (fade <= 0) continue;
+				const target = count > 0 ? 1 : 0.09;
+				const alpha = Math.round(fade * target * 16) / 16;
+				if (alpha <= 0) continue;
+				const colour =
+					count === 0 ? '#ffffff' : count < 3 ? '#b99a00' : count < 6 ? '#fdd300' : '#fff6c0';
+				const key = `${colour}|${alpha}`;
+				const list = buckets.get(key);
+				if (list) list.push(i);
+				else buckets.set(key, [i]);
+			}
+
+			for (const [key, indexes] of buckets) {
+				const [colour, alpha] = key.split('|');
+				ctx.globalAlpha = Number(alpha);
+				ctx.strokeStyle = colour;
+				ctx.beginPath();
+				for (const i of indexes) {
+					const angle = (i * 2 * Math.PI) / n - Math.PI / 2;
+					const cos = Math.cos(angle);
+					const sin = Math.sin(angle);
+					ctx.moveTo(centre + cos * 206 * scale, centre + sin * 206 * scale);
+					ctx.lineTo(centre + cos * 234 * scale, centre + sin * 234 * scale);
+				}
+				ctx.stroke();
+			}
+
+			const total = current.show ? 1800 + 300 : 520;
+			if (elapsed < total) frame = requestAnimationFrame(paint);
+			else frame = 0;
+		};
+
+		const restart = () => {
+			cancelAnimationFrame(frame);
+			frame = 0;
+			// with reduced motion the ring simply is there, fully drawn
+			const skip = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1e6 : 0;
+			started = performance.now() - skip;
+			paint(started);
+		};
+
+		restart();
+		return {
+			update: (next: { day: number[]; show: boolean }) => {
+				if (next.day !== current.day) current = next;
+				else if (next.show === current.show) return;
+				else current = next;
+				restart();
+			},
+			destroy: () => cancelAnimationFrame(frame)
+		};
+	};
+
 	const resizeListener: Action<Element, { active: boolean }> = (element, params) => {
 		let observer: ResizeObserver | null = null;
 		const activate = () => {
@@ -1012,29 +1120,11 @@
 			{#if card.ring}
 				<!-- the year as a ring: one tick per day, brighter where more was
 				     finished, so the gaps read before the text explains them -->
-				<svg class="absolute inset-0 h-full w-full" viewBox="0 0 512 512" aria-hidden="true">
-					<circle class="ring-disc" cx="256" cy="256" r="240" fill="rgba(6,9,14,0.62)" />
-					{#each card.ring as count, i}
-						<line
-							x1="256"
-							y1="22"
-							x2="256"
-							y2="50"
-							stroke-width="3"
-							stroke-linecap="round"
-							transform="rotate({(i * 360) / (card.ring.length || 1)} 256 256)"
-							class="ring-tick"
-							style="--d:{(i * 1800) / (card.ring.length || 1)}ms; --o:{count > 0 ? 1 : 0.09}"
-							stroke={count === 0
-								? '#ffffff'
-								: count < 3
-									? '#b99a00'
-									: count < 6
-										? '#fdd300'
-										: '#fff6c0'}
-						/>
-					{/each}
-				</svg>
+				<canvas
+					class="pointer-events-none absolute inset-0 h-full w-full"
+					use:ringPainter={{ day: card.ring, show: showContent && id == currentCard && deckRevealed }}
+					aria-hidden="true"
+				></canvas>
 			{/if}
 			{#if card.share}
 				{@const total = Math.max(1, card.share[0] + card.share[1])}
@@ -1883,25 +1973,6 @@
 
 	/* charts drawn inside the card. Delays are only carried on the way in, so
 	   tapping to hide clears the whole thing at once instead of unwinding it. */
-	.ring-disc {
-		opacity: 0;
-		transition: opacity 520ms var(--ease-expo);
-	}
-
-	.card.is-revealed .ring-disc {
-		opacity: 1;
-	}
-
-	.ring-tick {
-		opacity: 0;
-		transition: opacity 300ms linear;
-	}
-
-	.card.is-revealed .ring-tick {
-		opacity: var(--o, 1);
-		transition-delay: var(--d, 0ms);
-	}
-
 	.arc {
 		stroke-dashoffset: var(--len, 0);
 		transition: stroke-dashoffset 820ms var(--ease-expo);
