@@ -1,5 +1,7 @@
 // where the stats snapshot is served from (see the ddquery project)
 export const DDQUERY_URL = 'https://ddquery.teeworlds.cn';
 
-// define current yearly, will only generate yearly data for this year
-export const CURRENT_YEAR = 2026;
+// The year the recap opens on. It used to be a hand-maintained constant, which
+// meant the site happily defaulted to the previous year's recap until someone
+// remembered to bump it, so derive it from the calendar instead.
+export const CURRENT_YEAR = new Date().getFullYear();
