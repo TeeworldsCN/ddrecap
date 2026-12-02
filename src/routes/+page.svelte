@@ -95,6 +95,9 @@
 		return t1 * t1 * t1 + 1;
 	};
 
+	// the deck settles, it does not stop: a long tail reads as weight
+	const settle = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -9 * t));
+
 	const scorllToPos = (top: number, totalTime: number, easing = easeOut) => {
 		// scroll card into the center of the screen
 		if (overscrollAnimationTimer) {
@@ -131,7 +134,7 @@
 		}
 	};
 
-	const scrollToCard = (id: number, totalTime: number = 500, easing = easeOut) => {
+	const scrollToCard = (id: number, totalTime: number = 760, easing = settle) => {
 		const card = document.querySelector(`#card-${id}`) as HTMLDivElement;
 		if (scrollRoot && card) {
 			const targetTop = card.offsetTop - (window.innerHeight - card.clientHeight) / 2;
@@ -139,10 +142,14 @@
 		}
 	};
 
+	// the first card gets a longer glide, so the deck arrives instead of jumping
+	let introGlide = true;
+
 	$effect(() => {
 		if (!browser) return;
 		if (currentCard >= 0 && scrollRoot) {
-			scrollToCard(currentCard);
+			scrollToCard(currentCard, introGlide ? 1700 : 760, introGlide ? easeInOut : settle);
+			introGlide = false;
 		}
 	});
 
@@ -390,10 +397,9 @@
 			referenceScrollTop = scrollRoot.scrollHeight;
 		}
 
-		await timeout(500);
-		scrollToCard(0, 2000, easeInOut);
-		await timeout(2000);
-
+		await timeout(420);
+		// make the card current before it travels, so the deck glides in with
+		// the card already lit instead of fading in after landing
 		showContent = true;
 		currentCard = 0;
 		startAnimation = false;
@@ -734,23 +740,24 @@
 
 {#snippet cardSnippet(id: number, card: CardData, format: CardFormat)}
 	{@const isArt = card.noBackdrop === true || card.format === 'share'}
+	<!-- every card leans by its own angle, so the deck never alternates -->
+	{@const tilt = (((id * 37) % 13) - 6) * 0.42}
 	<div
 		id="card-{id}"
 		use:resizeListener={{ active: id == 0 }}
-		class="card relative mx-auto my-6 aspect-square w-[min(88vw,75svh)] shrink-0 transition-[opacity,scale] duration-700 select-none ease-[cubic-bezier(0.22,1,0.36,1)] sm:w-[min(23rem,72svh)]"
+		class="card relative mx-auto my-6 aspect-square w-[min(88vw,75svh)] shrink-0 select-none sm:w-[min(23rem,72svh)]"
 		style:font-size="{fontSize}px"
-		class:odd:motion-translate-x-in-[30%]={id == currentCard}
-		class:odd:motion-translate-x-out-[30%]={id != currentCard}
-		class:even:motion-translate-x-in-[-30%]={id == currentCard}
-		class:even:motion-translate-x-out-[-30%]={id != currentCard}
+		style:--tilt="{tilt}deg"
+		class:is-current={id == currentCard}
+		class:is-past={id < currentCard}
+		class:is-future={id > currentCard}
+		class:near={Math.abs(id - currentCard) <= 1}
 		class:z-10={id == currentCard}
-		class:opacity-[0.06]={id != currentCard}
 	>
 		{#if card.mapper}
 			<div
-				class="eyebrow absolute -top-[6%] left-[4%] right-[4%] flex items-center gap-[0.4em] text-[0.34em] text-white/45 transition-all duration-500 ease-out"
-				class:translate-y-[80%]={showContent || id != currentCard}
-				class:opacity-0={!showContent || id != currentCard}
+				class="stagger eyebrow absolute -top-[6%] left-[4%] right-[4%] flex items-center gap-[0.4em] text-[0.34em] text-white/45"
+				style:--d="0ms"
 			>
 				<span class="h-[0.45em] w-[0.45em] shrink-0 rounded-full bg-gold shadow-[0_0_0.5em_#fdd30099]"></span>
 				<span class="truncate">{@html card.mapper}</span>
@@ -763,7 +770,7 @@
 			<!-- the map is the hero: keep it vivid, then lay a shelf of shadow
 			     under the copy so the words sit on something -->
 			<div
-				class="absolute inset-0 bg-cover bg-center"
+				class="card-bg absolute inset-0 bg-cover bg-center"
 				style="background-image: url({card.background});"
 			></div>
 			{#if !isArt}
@@ -782,21 +789,24 @@
 			>
 				{#each card.titles as title, i}
 					<div
-						class="flex items-center gap-[0.4em] rounded-[0.32em] bg-[#0b0f16]/88 px-[0.75em] py-[0.3em] text-center text-[0.55em] font-semibold tracking-wide whitespace-nowrap text-gold-soft shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)] ring-1 ring-gold/40 motion-delay-(--n)"
-						style="--n: {i * 0.12}s;"
-						class:motion-preset-shrink={showContent && id == currentCard}
-						class:opacity-0={!showContent || id != currentCard}
+						class="badge-in flex items-center gap-[0.4em] rounded-[0.32em] bg-[#0b0f16]/88 px-[0.75em] py-[0.3em] text-center text-[0.55em] font-semibold tracking-wide whitespace-nowrap text-white"
+						style:--d="{820 + i * 240}ms"
+						style="box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 1px color-mix(in oklab, {title.bg} 55%, transparent), 0 0.35em 0.9em -0.35em rgba(0, 0, 0, 0.9);"
 					>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="1em"
-							height="1em"
-							viewBox="0 0 24 24"
-							fill="currentColor"
-							class="shrink-0 opacity-80"
-							><path d="M12 2l2.4 6.2 6.6.5-5 4.3 1.5 6.5L12 16l-5.5 3.5L8 13 3 8.7l6.6-.5z"
-							/></svg
+						<span
+							class="grid h-[1.05em] w-[1.05em] shrink-0 place-items-center rounded-full text-[0.62em] text-[#0b0f16]"
+							style="background: linear-gradient(180deg, color-mix(in oklab, {title.bg} 88%, white) 0%, {title.bg} 55%, color-mix(in oklab, {title.bg} 78%, black) 100%); box-shadow: 0 0 0.55em color-mix(in oklab, {title.bg} 55%, transparent);"
 						>
+							<svg
+								xmlns="http://www.w3.org/2000/svg"
+								viewBox="0 0 24 24"
+								fill="currentColor"
+								class="h-[0.7em] w-[0.7em]"
+								><path
+									d="M12 2l2.4 6.2 6.6.5-5 4.3 1.5 6.5L12 16l-5.5 3.5L8 13 3 8.7l6.6-.5z"
+								/></svg
+							>
+						</span>
 						{title.text}
 					</div>
 				{/each}
@@ -807,14 +817,10 @@
 
 {#snippet regularFormat(id: number, card: CardData)}
 	{@const isArt = card.noBackdrop === true || card.format === 'share'}
-	<div
-		class="motion-delay-700 flex h-full w-full items-center justify-center text-[0.8em]"
-		class:motion-opacity-in-0={id == currentCard}
-		class:motion-opacity-out-0={id != currentCard}
-	>
+	<div class="flex h-full w-full items-center justify-center text-[0.8em]">
 		<div class="absolute inset-0 transition-opacity" class:opacity-0={!showContent}>
 			{#if card.chart}
-				<div class="absolute inset-[5%]">
+				<div class="stagger absolute inset-[5%]" style:--d="140ms">
 					<canvas
 						class="w-full! h-full!"
 						width="512"
@@ -833,10 +839,11 @@
 					2.5}%; bottom: {card.b ?? 2.5}%;"
 			>
 				{#if card.content}
-					{#each card.content.filter((t) => t.text) as item}
+					{#each card.content.filter((t) => t.text) as item, itemIndex}
 						{#if item.type == 't'}
 							<div
-								class="w-fit max-w-full self-center rounded-[0.45em] bg-[#0b0f16]/74 px-[0.55em] py-[0.28em] text-center text-[0.6em] font-medium leading-[1.32] tracking-[-0.005em] text-balance text-[#eef1f6] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.14),0_0.25em_0.8em_-0.2em_rgba(0,0,0,0.8)]"
+								class="stagger w-fit max-w-full self-center rounded-[0.45em] bg-[#0b0f16]/74 px-[0.55em] py-[0.28em] text-center text-[0.6em] font-medium leading-[1.32] tracking-[-0.005em] text-balance text-[#eef1f6] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.14),0_0.25em_0.8em_-0.2em_rgba(0,0,0,0.8)]"
+								style:--d="{180 + itemIndex * 110}ms"
 								style="transform: rotate({item.rotation ?? 0}deg) translate({item.x ??
 									0}%);margin-top: {item.t ?? 0}%;margin-bottom: {item.b ?? 0}%;{item.max
 									? `
@@ -847,7 +854,8 @@
 							</div>
 						{:else if item.type == 'b'}
 							<div
-								class="num w-fit max-w-full self-center rounded-[0.3em] bg-gold px-[0.55em] py-[0.12em] text-center text-[0.78em] font-extrabold leading-[1.3] text-[#231a02] shadow-[0_0.14em_0_#a98a00,0_0.35em_0.7em_rgba(0,0,0,0.5)]"
+								class="stagger num w-fit max-w-full self-center rounded-[0.3em] bg-gold px-[0.55em] py-[0.12em] text-center text-[0.78em] font-extrabold leading-[1.3] text-[#231a02] shadow-[0_0.14em_0_#a98a00,0_0.35em_0.7em_rgba(0,0,0,0.5)]"
+								style:--d="{180 + itemIndex * 110}ms"
 								class:text-nowrap={item.nr}
 								style="transform: rotate({item.rotation ?? 0}deg) translate({item.x ??
 									0}%);margin-top: {item.t ?? 0}%;margin-bottom: {item.b ?? 0}%;"
@@ -883,12 +891,9 @@
 					{/if}
 					{#if card.leftTeeSkin}
 						<div
-							class="motion-duration-500 motion-delay-700 absolute left-[-10.5%] h-[20%] w-[20%]"
+							class="tee-in tee-in-left absolute left-[-10.5%] h-[20%] w-[20%]"
 							style="top: {card.leftTeeTop ?? 0}%"
-							class:motion-translate-x-in-[-75%]={showContent && id == currentCard}
-							class:motion-translate-x-out-[-75%]={!showContent && id != currentCard}
-							class:motion-rotate-in-[-12deg]={showContent && id == currentCard}
-							class:motion-rotate-out-[-12deg]={!showContent && id != currentCard}
+							style:--d="260ms"
 						>
 							<TeeRender
 								skin={card.leftTeeSkin == 'player' ? profile.skin : card.leftTeeSkin}
@@ -900,12 +905,9 @@
 					{/if}
 					{#if card.rightTeeSkin}
 						<div
-							class="motion-duration-500 motion-delay-700 absolute right-[-9.5%] h-[20%] w-[20%]"
+							class="tee-in tee-in-right absolute right-[-9.5%] h-[20%] w-[20%]"
 							style="top: {card.rightTeeTop ?? 0}%"
-							class:motion-translate-x-in-[75%]={showContent && id == currentCard}
-							class:motion-translate-x-out-[75%]={!showContent && id != currentCard}
-							class:motion-rotate-in-[12deg]={showContent && id == currentCard}
-							class:motion-rotate-out-[12deg]={!showContent && id != currentCard}
+							style:--d="320ms"
 						>
 							<TeeRender
 								skin={card.rightTeeSkin == 'player' ? profile.skin : card.rightTeeSkin}
@@ -946,9 +948,10 @@
 				>
 					{#if totalCards?.titles}
 						{#each totalCards.titles as title, i}
-							{@const hue = ['#fdd300', '#60a5fa', '#ff7ab8', '#5ee6b0', '#ffb020'][i % 5]}
+							{@const hue = title.bg || '#fdd300'}
 							<span
-								class="flex items-center gap-[0.45em] rounded-[0.32em] bg-[#0b0f16]/88 px-[0.65em] py-[0.24em] font-semibold whitespace-nowrap text-white"
+								class="badge-in flex items-center gap-[0.45em] rounded-[0.32em] bg-[#0b0f16]/88 px-[0.65em] py-[0.24em] font-semibold whitespace-nowrap text-white"
+								style:--d="{380 + i * 110}ms"
 								style="box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 0 1px color-mix(in oklab, {hue} 45%, transparent), 0 0.3em 0.8em -0.3em rgba(0,0,0,0.8);"
 							>
 								<span
@@ -971,19 +974,10 @@
 					{/if}
 				</div>
 			</div>
-			<div
-				class="motion-duration-500 motion-delay-700 absolute top-[70%] left-[-9%] h-[20%] w-[20%]"
-				class:motion-translate-x-in-[-70%]={id == currentCard}
-				class:motion-translate-x-out-[-70%]={id != currentCard}
-				class:motion-rotate-in-[-12deg]={id == currentCard}
-				class:motion-rotate-out-[-12deg]={id != currentCard}
-			>
+			<div class="tee-in tee-in-left absolute left-[-9%] top-[70%] h-[20%] w-[20%]" style:--d="260ms">
 				<TeeRender skin={profile.skin} className="h-full w-full" pose={leftTeePose} />
 			</div>
-			<div
-				class="motion-duration-500 motion-delay-1500 absolute right-[2.5%] bottom-[2.5%] flex h-[30%] w-[30%]"
-				class:motion-opacity-in-0={id == currentCard}
-			>
+			<div class="stagger absolute bottom-[2.5%] right-[2.5%] flex h-[30%] w-[30%]" style:--d="700ms">
 				<div
 					class="absolute top-0 left-0 h-full w-full overflow-hidden rounded-[0.8em] bg-paper p-[6%] ring-1 ring-inset ring-black/10"
 				>
@@ -1388,6 +1382,142 @@
 		animation: teeIn 0.5s ease-out forwards;
 		animation-delay: var(--delay);
 		transform: translateX(var(--vx)) translateY(var(--vy));
+	}
+
+	/* ------------------------------------------------------------------
+	   The deck. Every card carries its own tilt (set from its index), so
+	   the stack reads as a handful of cards put down by hand rather than a
+	   rota of left-right-left. The column itself is what moves; the cards
+	   only lean, shrink and dim as they leave the centre.
+	   ------------------------------------------------------------------ */
+	.card {
+		--tilt: 0deg;
+		transform-origin: 50% 62%;
+		transition:
+			transform 880ms var(--ease-expo),
+			opacity 620ms var(--ease-expo);
+	}
+
+	.card.near {
+		will-change: transform, opacity;
+	}
+
+	.card.is-current {
+		transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+		opacity: 1;
+	}
+
+	/* above the fold: leans back and to one side, smaller, nearly gone */
+	.card.is-past {
+		transform: translate3d(-1.5%, -2%, 0) rotate(calc(var(--tilt) * -1)) scale(0.9);
+		opacity: 0.05;
+	}
+
+	/* below the fold: mirrored, and a touch tighter, because it is coming */
+	.card.is-future {
+		transform: translate3d(1.5%, 2%, 0) rotate(var(--tilt)) scale(0.93);
+		opacity: 0.05;
+	}
+
+	/* the art drifts against the card, so the panel and its map are not one
+	   flat plane sliding around */
+	.card-bg {
+		transition: transform 1400ms var(--ease-expo);
+	}
+
+	.card.is-past .card-bg {
+		transform: translate3d(0, -4%, 0) scale(1.08);
+	}
+
+	.card.is-future .card-bg {
+		transform: translate3d(0, 4%, 0) scale(1.08);
+	}
+
+	.card.is-current .card-bg {
+		transform: translate3d(0, 0, 0) scale(1.02);
+	}
+
+	/* the copy assembles itself, one line at a time */
+	.stagger {
+		opacity: 0;
+		transform: translate3d(0, 0.55em, 0) scale(0.985);
+		transition:
+			opacity 420ms var(--ease-expo),
+			transform 760ms var(--ease-expo);
+		transition-delay: var(--d, 0ms);
+	}
+
+	.card.is-current .stagger {
+		opacity: 1;
+		transform: none;
+	}
+
+	/* leaving: drop the delay so the exit is one gesture */
+	.card.is-past .stagger,
+	.card.is-future .stagger {
+		transition-delay: 0ms;
+		transition-duration: 260ms;
+	}
+
+	/* achievements are stamped on after the copy has landed — they come in
+	   late, one at a time, with a little overshoot, the way a badge is pressed
+	   onto a card rather than faded in with the rest */
+	.badge-in {
+		opacity: 0;
+		transform: translate3d(0, 0.45em, 0) scale(0.8) rotate(-7deg);
+		transition:
+			opacity 380ms var(--ease-expo),
+			transform 620ms cubic-bezier(0.34, 1.56, 0.64, 1);
+		transition-delay: var(--d, 0ms);
+	}
+
+	.card.is-current .badge-in {
+		opacity: 1;
+		transform: none;
+	}
+
+	.card.is-past .badge-in,
+	.card.is-future .badge-in {
+		transition-delay: 0ms;
+		transition-duration: 180ms;
+	}
+
+	/* characters walk in from the side of the card they stand on */
+	.tee-in {
+		opacity: 0;
+		transition:
+			opacity 500ms var(--ease-expo),
+			transform 820ms var(--ease-expo);
+		transition-delay: var(--d, 0ms);
+	}
+
+	.tee-in-left {
+		transform: translate3d(-45%, 6%, 0) rotate(-14deg);
+	}
+
+	.tee-in-right {
+		transform: translate3d(45%, 6%, 0) rotate(14deg);
+	}
+
+	.card.is-current .tee-in {
+		opacity: 1;
+		transform: translate3d(0, 0, 0) rotate(0deg);
+	}
+
+	.card.is-past .tee-in,
+	.card.is-future .tee-in {
+		transition-delay: 0ms;
+		transition-duration: 240ms;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.card,
+		.card-bg,
+		.stagger,
+		.tee-in {
+			transition-duration: 1ms;
+			transition-delay: 0ms;
+		}
 	}
 
 	.card-format {
