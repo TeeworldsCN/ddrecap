@@ -644,9 +644,6 @@ FROM race JOIN YearMapTimes ON race.Map = YearMapTimes.Map AND race.Timestamp < 
 		const settle = (c: typeof cur) => {
 			if (!c || c.runs.length < 3) return;
 			const span = c.end - c.start;
-			// a shared account ("nameless tee" is every unnamed client) can chain
-			// 30-minute gaps for weeks; nobody sits for longer than a day and a half
-			if (span > 36 * 3600) return;
 			if (!bs || span > bs[3] - bs[2] || (span === bs[3] - bs[2] && c.maps.size > bs[0])) {
 				bs = [c.maps.size, c.runs.length, c.start, c.end];
 				bsRuns = c.runs;

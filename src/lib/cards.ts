@@ -8,6 +8,7 @@ import {
 	durationMinutes,
 	escapeHTML,
 	getPlayerSkinBatch,
+	dayMonth,
 	month,
 	time
 } from './helpers';
@@ -222,8 +223,10 @@ const generateCardsInternal = async (
 
 		for (let i = 0; i < names.length; i++) {
 			// Random angle for this member (distribute evenly with some variance)
-			const baseDeg = i * delta * 310 + 140;
-			const baseAngle = (baseDeg + rng() * Math.max(delta * 310 - 8, 0)) * deg2rad;
+			// a full ring: the gap in it used to hold the badge, which now sits
+			// under the card instead
+			const baseDeg = i * delta * 360 + 140;
+			const baseAngle = (baseDeg + rng() * Math.max(delta * 360 - 8, 0)) * deg2rad;
 			const angle = baseAngle;
 
 			// Direction vector
@@ -886,7 +889,12 @@ const generateCardsInternal = async (
 	if (d.bs && d.bsb && d.bsb.length > 0) {
 		const [maps, , start, end] = d.bs;
 		const span = end - start;
-		const at = (ts: number) => time(new Date(Math.round(ts) * 1000), tz, locale);
+		// a stretch can run for days, so the ticks switch to dates once the axis
+		// is longer than one sitting on a clock
+		const at = (ts: number) =>
+			span > 86400
+				? dayMonth(new Date(Math.round(ts) * 1000), tz, locale)
+				: time(new Date(Math.round(ts) * 1000), tz, locale);
 
 		// a marathon evening earns a badge; a calendar day in the chair earns another
 		const titles: { bg: string; color: string; text: string }[] = [];
