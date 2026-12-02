@@ -8,6 +8,9 @@
 	"card_chart_top_maps": "Vašich 5 najdokončenejších máp za rok {year}",
 	"card_chart_types": "Vaša aktivita na mapách za rok {year}",
 	"card_chart_slowest_finishes": "Vaše najpomalšie dokončenia za rok {year}",
+	"card_comeback_verse_1": "Nedokončili ste ani jednu mapu po",
+	"card_comeback_verse_2": "{date} ste sa vrátili",
+	"card_comeback_verse_3": "prvá mapa: <span class=\"font-semibold text-orange-400\">{map}</span>",
 	"card_distinct_teammates_verse_1": "Tento rok ste tvorili tím s",
 	"card_distinct_teammates_verse_2": "{count} rôznymi Tee",
 	"card_distinct_teammates_verse_3": "Naozaj silný tím!",
@@ -15,7 +18,9 @@
 	"card_finishes_verse_2": "Z toho sa <span class=\"text-orange-400\">{count}-krát</span> stalo",
 	"card_finishes_verse_2_period": [
 		{
-			"declarations": ["input period"],
+			"declarations": [
+				"input period"
+			],
 			"match": {
 				"period=afternoon": "popoludní",
 				"period=dawn": "pred úsvitom",
@@ -24,7 +29,9 @@
 				"period=morning": "ráno",
 				"period=night": "v noci"
 			},
-			"selectors": ["period"]
+			"selectors": [
+				"period"
+			]
 		}
 	],
 	"card_finishes_verse_3": "Má pre vás tento čas špeciálny význam?",
@@ -43,13 +50,19 @@
 	"card_monthly_verse_2": "Strávili ste v tomto mesiaci <span class=\"font-semibold text-orange-400\">{percent}</span> vášho herného času",
 	"card_new_map_verse_1": [
 		{
-			"declarations": ["input completed", "input total", "local plural = total: plural"],
+			"declarations": [
+				"input completed",
+				"input total",
+				"local plural = total: plural"
+			],
 			"match": {
 				"plural=*": "Medzi <span class=\"text-orange-400\">{total} novými náročnými mapami</span> vydanými tento rok<br>ste úspešne dokončili <span class=\"font-semibold text-orange-400\">{completed}</span> z nich",
 				"plural=few": "Medzi <span class=\"text-orange-400\">{total} novými náročnými mapami</span> vydanými tento rok<br>ste úspešne dokončili <span class=\"font-semibold text-orange-400\">{completed}</span> z nich",
 				"plural=one": "Medzi <span class=\"text-orange-400\">{total} novou náročnou mapou</span> vydanou tento rok<br>ste úspešne dokončili <span class=\"font-semibold text-orange-400\">{completed}</span> z nej"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_new_map_verse_2": "To znamená, že ste dosiahli mieru dokončenia",
@@ -81,6 +94,15 @@
 	"card_returning_voyage_verse_3": "Už je to nejaký čas od vášho posledného dobrodružstva",
 	"card_returning_voyage_verse_4": "Úprimne dúfame, že vás opäť uvidíme v hre pre",
 	"card_returning_voyage_verse_5": "nové dobrodružstvá",
+	"card_ring_verse_1": "Celý rok zvinutý do jedného kruhu",
+	"card_ring_verse_2": "v <span class=\"font-semibold text-orange-400\">{days}</span> z {total} dní ste prekročili cieľovú čiaru",
+	"card_ring_verse_3": "najdlhšia neprerušená séria: <span class=\"font-semibold text-orange-400\">{streak} dní</span>",
+	"card_pb_verse_1": "Prekonali ste svoje vlastné rekordy",
+	"card_pb_verse_2": "na {maps} mapách, ktoré ste už predtým dokončili",
+	"card_pb_verse_3": "a {maps} máp ste dokončili prvýkrát",
+	"card_session_verse_1": "Váš najdlhší ťah bez skutočnej prestávky",
+	"card_session_verse_2": "{date}",
+	"card_session_verse_3": "s {maps} rôznymi mapami",
 	"card_runtime_verse_1": "Všetok váš pretekový čas tento rok predstavoval celkom",
 	"card_runtime_verse_extra": "Tiež, podľa <span class=\"font-semibold text-orange-400\">ddstats.tw</span>, ste tento rok boli online {duration}",
 	"card_runtime_verse_weird": "Nejako sa vaše meno objavilo menej ako vaše záznamy pretekov. Možno ste tento rok zmenili meno?",
@@ -97,6 +119,8 @@
 	"card_speed_demon_verse_2": "po jej vydaní",
 	"card_speed_demon_verse_3a": "Ako démon rýchlosti, zanechávajúci za sebou len rozmazanú stopu",
 	"card_speed_demon_verse_3b": "Žiadne vydanie mapy nemôže ujsť vášmu neúnavnému prenasledovaniu",
+	"card_share_verse_1": "<span class=\"font-semibold text-orange-400\">{percent}%</span> tvojich finišov boli tímové preteky",
+	"card_share_verse_2": "zvyšných {solo} bolo v tíme 0",
 	"card_speedrunner_verse_1": "Dňa {date} ste dokončili sériu",
 	"card_speedrunner_verse_2": "<span class=\"font-semibold text-orange-400\">do hodiny</span>.<br>Toto sú mapy, ktoré ste dokončili:",
 	"card_stack_verse_1": "Vy a {count} ďalších Tees ste vytvorili skupinu o",
@@ -156,6 +180,7 @@
 	"title_level_designer": "Dizajnér Úrovní",
 	"title_live_and_learn": "Žiť a Učiť sa",
 	"title_lone_wolf": "Samotársky Vlk",
+	"title_long_haul": "Kam Sa Čas Podel",
 	"title_map_explorer": "Prieskumník Mápa",
 	"title_map_master": "Majster Mápa",
 	"title_monthly": "Kalendárny Ničiteľ",
@@ -186,7 +211,10 @@
 	"title_unnamed_hero": "Bezmenný Hrdina",
 	"title_unblockable": "Nezablokovateľný",
 	"title_unstoppable_duo": "Nezastaviteľná Dvojka",
+	"title_unhealthy": "Nezdravé Návyky",
+	"title_insomnia": "Bezsené Noci",
 	"title_veteran": "Veterán {years} rokov",
+	"title_year_round": "Celý Rok",
 	"title_present_unwrapper": "Rozbaľovač Darčekov",
 	"title_running_man": "Bežec",
 	"title_praise_the_sun": "Chváľ Slunce",
@@ -194,27 +222,53 @@
 	"title_grandma_visitor": "Návšteva Babičky",
 	"title_to_the_moon": "Na Mesiac",
 	"title_floor_is_lava": "Podlaha je Láva",
+	"unit_days": [
+		{
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
+			"match": {
+				"plural=*": "{count} dní",
+				"plural=few": "{count} dni",
+				"plural=one": "{count} deň"
+			},
+			"selectors": [
+				"plural"
+			]
+		}
+	],
 	"unit_maps": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} mápa",
 				"plural=few": "{count} mapy",
 				"plural=one": "{count} mapa"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"unit_times": "{count}-krát",
 	"unit_years": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} rokov",
 				"plural=few": "{count} roky",
 				"plural=one": "{count} rok"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	]
 }

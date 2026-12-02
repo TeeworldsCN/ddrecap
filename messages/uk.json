@@ -8,23 +8,33 @@
 	"card_chart_top_maps": "Ваші Топ-5 найчастіше завершених карт за {year} рік",
 	"card_chart_types": "Ваша активність на картах за {year} рік",
 	"card_chart_slowest_finishes": "Ваші найповільніші проходження за {year} рік",
+	"card_comeback_verse_1": "Жодного фінішу за",
+	"card_comeback_verse_2": "ви повернулися {date}",
+	"card_comeback_verse_3": "перша карта: <span class=\"font-semibold text-orange-400\">{map}</span>",
 	"card_distinct_teammates_verse_1": "Цього року ви об'єдналися з",
 	"card_distinct_teammates_verse_2": "{count} різними Tee",
 	"card_distinct_teammates_verse_3": "Справжня потужна команда!",
 	"card_finishes_verse_1": "Цього року ви були нестримні, всього ви перетнули фінішну лінію",
 	"card_finishes_verse_2": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "З них <span class=\"text-orange-400\">{count} разів</span> це трапилося",
 				"plural=one": "З них <span class=\"text-orange-400\">{count} раз</span> це трапилося"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_finishes_verse_2_period": [
 		{
-			"declarations": ["input period"],
+			"declarations": [
+				"input period"
+			],
 			"match": {
 				"period=afternoon": "вдень",
 				"period=dawn": "на світанку",
@@ -33,7 +43,9 @@
 				"period=morning": "вранці",
 				"period=night": "вночі"
 			},
-			"selectors": ["period"]
+			"selectors": [
+				"period"
+			]
 		}
 	],
 	"card_finishes_verse_3": "Чи має цей час для вас особливе значення?",
@@ -46,36 +58,53 @@
 	"card_map_type_verse_1": "Ваш найбільш зіграний тип карт —",
 	"card_map_type_verse_2": [
 		{
-			"declarations": ["input count", "input type", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"input type",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "Цього року ви перетнули фінішну лінію на {type} картах <span class=\"font-semibold text-orange-400\">{count} рази</span>",
 				"plural=one": "Цього року ви перетнули фінішну лінію на {type} картах <span class=\"font-semibold text-orange-400\">{count} раз</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_map_type_verse_fun": "Здається, ви відкрили для себе справжній спосіб гри в DDNet",
 	"card_map_verse_1": "Ваша найбільш зіграна карта —",
 	"card_map_verse_2": [
 		{
-			"declarations": ["input finishes", "local plural = finishes: plural"],
+			"declarations": [
+				"input finishes",
+				"local plural = finishes: plural"
+			],
 			"match": {
 				"plural=*": "Ви перетнули її фінішну лінію <span class=\"font-semibold text-orange-400\">{finishes} рази</span>. Мабуть, у вас до цієї карти особлива слабкість!",
 				"plural=one": "Ви перетнули її фінішну лінію <span class=\"font-semibold text-orange-400\">{finishes} раз</span>. Мабуть, у вас до цієї карти особлива слабкість!"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_monthly_verse_1": "Ваш найактивніший місяць —",
 	"card_monthly_verse_2": "Ви провели <span class=\"font-semibold text-orange-400\">{percent}</span> вашого ігрового часу цього місяця",
 	"card_new_map_verse_1": [
 		{
-			"declarations": ["input completed", "input total", "local plural = total: plural"],
+			"declarations": [
+				"input completed",
+				"input total",
+				"local plural = total: plural"
+			],
 			"match": {
 				"plural=*": "Серед <span class=\"text-orange-400\">{total} нових складних карт</span>, випущених цього року,<br>ви успішно завершили <span class=\"font-semibold text-orange-400\">{completed}</span> з них",
 				"plural=one": "Серед <span class=\"text-orange-400\">{total} нової складної карти</span>, випущеної цього року,<br>ви успішно завершили <span class=\"font-semibold text-orange-400\">{completed}</span> з них"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_new_map_verse_2": "Це означає, що ваш відсоток завершення склав",
@@ -107,6 +136,15 @@
 	"card_returning_voyage_verse_3": "Минуло багато часу з вашого останнього пригоди",
 	"card_returning_voyage_verse_4": "Ми щиро сподіваємося побачити вас знову в грі заради",
 	"card_returning_voyage_verse_5": "нових пригод",
+	"card_ring_verse_1": "Цілий рік, згорнутий в одне кільце",
+	"card_ring_verse_2": "за <span class=\"font-semibold text-orange-400\">{days}</span> з {total} днів ви перетнули фінішну лінію",
+	"card_ring_verse_3": "найдовша безперервна серія: <span class=\"font-semibold text-orange-400\">{streak} днів</span>",
+	"card_pb_verse_1": "Ви побили власні рекорди",
+	"card_pb_verse_2": "на {maps} уже пройдених картах",
+	"card_pb_verse_3": "і на {maps} картах, пройдених уперше",
+	"card_session_verse_1": "Ваш найдовший забіг без справжньої перерви",
+	"card_session_verse_2": "{date}",
+	"card_session_verse_3": "у ньому {maps} різних карт",
 	"card_runtime_verse_1": "Весь ваш час перегонів цього року в сумі склав",
 	"card_runtime_verse_extra": "Крім того, згідно з <span class=\"font-semibold text-orange-400\">ddstats.tw</span>, ви були онлайн {duration} цього року",
 	"card_runtime_verse_weird": "Чомусь ваше ім'я з'являлося рідше, ніж ваші записи перегонів. Можливо, ви змінювали ім'я цього року?",
@@ -123,6 +161,8 @@
 	"card_speed_demon_verse_2": "після її виходу",
 	"card_speed_demon_verse_3a": "Як демон швидкості, що залишає за собою лише розмитий слід",
 	"card_speed_demon_verse_3b": "Жоден випуск карти не може уникнути вашого невблаганного переслідування",
+	"card_share_verse_1": "<span class=\"font-semibold text-orange-400\">{percent}%</span> ваших фінішів — командні забіги",
+	"card_share_verse_2": "решту {solo} — команда 0",
 	"card_speedrunner_verse_1": "{date} ви завершили серію з",
 	"card_speedrunner_verse_2": "<span class=\"font-semibold text-orange-400\">протягом години</span>.<br>Ось карти, які ви пройшли:",
 	"card_stack_verse_1": "Ви та {count} інших Ті зібралися в стак з",
@@ -136,23 +176,33 @@
 	"card_team_verse_1": "Кожній командній гонці потрібен надійний напарник!",
 	"card_team_verse_2": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "— ваш найкращий друг.<br>Ви разом фінішували <span class=\"font-semibold text-orange-400\">{count} рази</span>",
 				"plural=one": "— ваш найкращий друг.<br>Ви разом фінішували <span class=\"font-semibold text-orange-400\">{count} раз</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_team_verse_3": "Крім того,",
 	"card_team_verse_4": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "— ваш другий за частотою командний гравець. Ви разом фінішували <span class=\"font-semibold text-orange-400\">{count} рази</span>",
 				"plural=one": "— ваш другий за частотою командний гравець. Ви разом фінішували <span class=\"font-semibold text-orange-400\">{count} раз</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"format_dhms": "",
@@ -166,7 +216,7 @@
 	"page_continue": "↓ Прокрутіть, щоб продовжити ↓",
 	"page_continue_mobile": "↓ Свайп вгору, щоб продовжити ↓",
 	"page_database_time": "Дані актуальні на: {date}",
-	"page_ddnet_recap": "Підсумки року в DDNet",
+	"page_ddnet_recap": "Підсумки {year} року в DDNet",
 	"page_ddnet_recap_desc": "Перегляньте свої підсумки {year} року в DDNet",
 	"page_ddnet_recap_for": "Підсумки {year} року в DDNet для {player}",
 	"page_donate": "Почастуйте кавою",
@@ -200,6 +250,7 @@
 	"title_level_designer": "Дизайнер Рівнів",
 	"title_live_and_learn": "Живи та Вчись",
 	"title_lone_wolf": "Самотній Вовк",
+	"title_long_haul": "Куди Зник Вечір",
 	"title_map_explorer": "Дослідник Карт",
 	"title_map_master": "Майстер Карт",
 	"title_monthly": "Здолатель Календаря",
@@ -230,6 +281,9 @@
 	"title_unnamed_hero": "Безіменний Герой",
 	"title_unblockable": "Неблокований",
 	"title_unstoppable_duo": "Незупинне Дуо",
+	"title_unhealthy": "Нездоровий Графік",
+	"title_insomnia": "Хронічне Безсоння",
+	"title_year_round": "Цілий Рік",
 	"title_present_unwrapper": "Розпаковувач Подарків",
 	"title_running_man": "Бігуча Людина",
 	"title_praise_the_sun": "Слав Сонце",
@@ -238,34 +292,66 @@
 	"title_to_the_moon": "На Місяць",
 	"title_floor_is_lava": "Підлога - це Лава",
 	"title_veteran": "Ветеран {years} років",
+	"unit_days": [
+		{
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
+			"match": {
+				"plural=*": "{count} днів",
+				"plural=one": "{count} день",
+				"plural=few": "{count} дні",
+				"plural=many": "{count} днів"
+			},
+			"selectors": [
+				"plural"
+			]
+		}
+	],
 	"unit_maps": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} карт",
 				"plural=one": "{count} карту"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"unit_times": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} рази",
 				"plural=one": "{count} раз"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"unit_years": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} роки",
 				"plural=one": "{count} рік"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	]
 }

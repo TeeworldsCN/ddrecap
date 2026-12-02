@@ -8,23 +8,33 @@
 	"card_chart_top_maps": "Seus 5 Mapas Mais Concluídos em {year}",
 	"card_chart_types": "Sua Atividade em Mapas em {year}",
 	"card_chart_slowest_finishes": "Suas Conclusões Mais Lentas em {year}",
+	"card_comeback_verse_1": "Você ficou sem finalizar nenhum mapa por",
+	"card_comeback_verse_2": "e voltou em {date}",
+	"card_comeback_verse_3": "primeiro mapa: <span class=\"font-semibold text-orange-400\">{map}</span>",
 	"card_distinct_teammates_verse_1": "Este ano, você formou equipe com",
 	"card_distinct_teammates_verse_2": "{count} Tees diferentes",
 	"card_distinct_teammates_verse_3": "Uma equipe verdadeiramente poderosa!",
 	"card_finishes_verse_1": "Você esteve em chamas este ano, cruzando a linha de chegada um total de",
 	"card_finishes_verse_2": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "Dessas, <span class=\"text-orange-400\">{count} vezes</span> aconteceram",
 				"plural=one": "Dessas, <span class=\"text-orange-400\">{count} vez</span> aconteceu"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_finishes_verse_2_period": [
 		{
-			"declarations": ["input period"],
+			"declarations": [
+				"input period"
+			],
 			"match": {
 				"period=afternoon": "à tarde",
 				"period=dawn": "antes do amanhecer",
@@ -33,7 +43,9 @@
 				"period=morning": "de manhã",
 				"period=night": "à noite"
 			},
-			"selectors": ["period"]
+			"selectors": [
+				"period"
+			]
 		}
 	],
 	"card_finishes_verse_3": "Esse horário tem um significado especial para você?",
@@ -46,36 +58,53 @@
 	"card_map_type_verse_1": "Seu tipo de mapa mais jogado é",
 	"card_map_type_verse_2": [
 		{
-			"declarations": ["input count", "input type", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"input type",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "Este ano, você cruzou a linha de chegada de mapas {type} <span class=\"font-semibold text-orange-400\">{count} vezes</span>",
 				"plural=one": "Este ano, você cruzou a linha de chegada de mapas {type} <span class=\"font-semibold text-orange-400\">{count} vez</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_map_type_verse_fun": "Você parece ter descoberto a verdadeira maneira de jogar DDNet",
 	"card_map_verse_1": "Seu mapa mais jogado é",
 	"card_map_verse_2": [
 		{
-			"declarations": ["input finishes", "local plural = finishes: plural"],
+			"declarations": [
+				"input finishes",
+				"local plural = finishes: plural"
+			],
 			"match": {
 				"plural=*": "Você cruzou sua linha de chegada <span class=\"font-semibold text-orange-400\">{finishes} vezes</span>. Você deve ter um carinho especial por este mapa!",
 				"plural=one": "Você cruzou sua linha de chegada <span class=\"font-semibold text-orange-400\">{finishes} vez</span>. Você deve ter um carinho especial por este mapa!"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_monthly_verse_1": "Seu mês mais ativo é",
 	"card_monthly_verse_2": "Você passou <span class=\"font-semibold text-orange-400\">{percent}</span> do seu tempo de jogo neste mês",
 	"card_new_map_verse_1": [
 		{
-			"declarations": ["input completed", "input total", "local plural = total: plural"],
+			"declarations": [
+				"input completed",
+				"input total",
+				"local plural = total: plural"
+			],
 			"match": {
 				"plural=*": "Entre os <span class=\"text-orange-400\">{total} novos mapas desafiadores</span> lançados este ano,<br>você completou com sucesso <span class=\"font-semibold text-orange-400\">{completed}</span> deles",
 				"plural=one": "Entre o <span class=\"text-orange-400\">{total} novo mapa desafiador</span> lançado este ano,<br>você completou com sucesso <span class=\"font-semibold text-orange-400\">{completed}</span> dele"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_new_map_verse_2": "Isso significa que você alcançou uma taxa de conclusão de",
@@ -107,6 +136,15 @@
 	"card_returning_voyage_verse_3": "Já faz um tempo desde sua última aventura",
 	"card_returning_voyage_verse_4": "Esperamos sinceramente vê-lo de volta ao jogo para",
 	"card_returning_voyage_verse_5": "novas aventuras",
+	"card_ring_verse_1": "Um ano inteiro, reunido em um só anel",
+	"card_ring_verse_2": "em <span class=\"font-semibold text-orange-400\">{days}</span> dos {total} dias você cruzou uma linha de chegada",
+	"card_ring_verse_3": "maior sequência ininterrupta: <span class=\"font-semibold text-orange-400\">{streak} dias</span>",
+	"card_pb_verse_1": "Você baixou seus próprios recordes",
+	"card_pb_verse_2": "em {maps} mapas que você já havia finalizado",
+	"card_pb_verse_3": "e em {maps} mapas que você finalizou pela primeira vez",
+	"card_session_verse_1": "Sua maior sequência sem uma pausa de verdade",
+	"card_session_verse_2": "{date}",
+	"card_session_verse_3": "com {maps} mapas diferentes",
 	"card_runtime_verse_1": "Todo o seu tempo de corrida este ano totalizou",
 	"card_runtime_verse_extra": "Além disso, de acordo com <span class=\"font-semibold text-orange-400\">ddstats.tw</span>, você ficou online por {duration} este ano",
 	"card_runtime_verse_weird": "De alguma forma, seu nome apareceu menos que seus registros de corrida. Talvez você tenha mudado de nome este ano?",
@@ -123,6 +161,8 @@
 	"card_speed_demon_verse_2": "após seu lançamento",
 	"card_speed_demon_verse_3a": "Como um demônio da velocidade, deixando apenas um borrão em seu caminho",
 	"card_speed_demon_verse_3b": "Nenhum lançamento de mapa pode escapar de sua busca implacável",
+	"card_share_verse_1": "<span class=\"font-semibold text-orange-400\">{percent}%</span> dos seus finais foram corrida de equipe",
+	"card_share_verse_2": "os outros {solo} ficaram no time 0",
 	"card_speedrunner_verse_1": "Em {date}, você completou uma sequência de",
 	"card_speedrunner_verse_2": "<span class=\"font-semibold text-orange-400\">dentro de uma hora</span>.<br>Estes são os mapas que você finalizou:",
 	"card_stack_verse_1": "Você e {count} outros Tees formaram uma pilha de",
@@ -136,23 +176,33 @@
 	"card_team_verse_1": "Toda corrida em equipe precisa de um companheiro confiável!",
 	"card_team_verse_2": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "é seu melhor amigo.<br>Vocês finalizaram juntos <span class=\"font-semibold text-orange-400\">{count} vezes</span>",
 				"plural=one": "é seu melhor amigo.<br>Vocês finalizaram juntos <span class=\"font-semibold text-orange-400\">{count} vez</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_team_verse_3": "Além disso,",
 	"card_team_verse_4": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "é seu segundo jogador mais parceiro. Vocês finalizaram juntos <span class=\"font-semibold text-orange-400\">{count} vezes</span>",
 				"plural=one": "é seu segundo jogador mais parceiro. Vocês finalizaram juntos <span class=\"font-semibold text-orange-400\">{count} vez</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"format_dhms": "",
@@ -200,6 +250,7 @@
 	"title_level_designer": "Designer de Fases",
 	"title_live_and_learn": "Viver e Aprender",
 	"title_lone_wolf": "Lobo Solitário",
+	"title_long_haul": "Cadê as Horas",
 	"title_map_explorer": "Explorador de Mapas",
 	"title_map_master": "Mestre dos Mapas",
 	"title_monthly": "Esmagador de Calendários",
@@ -230,7 +281,10 @@
 	"title_unnamed_hero": "Herói Sem Nome",
 	"title_unblockable": "Imbloqueável",
 	"title_unstoppable_duo": "Dupla Imparável",
+	"title_unhealthy": "Insalubre",
+	"title_insomnia": "Insônia",
 	"title_veteran": "Veterano de {years} Anos",
+	"title_year_round": "Ano Inteiro",
 	"title_present_unwrapper": "Desempacotador de Presentes",
 	"title_running_man": "Corredor",
 	"title_praise_the_sun": "Louve o Sol",
@@ -238,34 +292,64 @@
 	"title_grandma_visitor": "Visitante da Vovó",
 	"title_to_the_moon": "Para a Lua",
 	"title_floor_is_lava": "O Chão é Lava",
+	"unit_days": [
+		{
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
+			"match": {
+				"plural=*": "{count} dias",
+				"plural=one": "{count} dia"
+			},
+			"selectors": [
+				"plural"
+			]
+		}
+	],
 	"unit_maps": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} mapas",
 				"plural=one": "{count} mapa"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"unit_times": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} vezes",
 				"plural=one": "{count} vez"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"unit_years": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} anos",
 				"plural=one": "{count} ano"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	]
 }

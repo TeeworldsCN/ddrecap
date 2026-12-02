@@ -2,8 +2,170 @@
 @plugin 'tailwindcss-motion';
 @plugin '@tailwindcss/aspect-ratio';
 
+@theme {
+	--font-sans:
+		-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, 'Helvetica Neue', 'PingFang SC',
+		'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+	--font-mono: ui-monospace, SFMono-Regular, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+
+	--color-ink: #08080a;
+	--color-ink-2: #131317;
+	--color-paper: #f7f7f4;
+
+	/* DDNet's own palette: the gold of a finished rank, the blue of its HUD */
+	--color-gold: #fdd300;
+	--color-gold-edge: #a98a00;
+	--color-gold-soft: #ffe574;
+	--color-hud: #154482;
+	--color-hud-deep: #0f233d;
+	--color-lime: #c8ff2e;
+	--color-hotpink: #ff3ea5;
+	--color-mint: #2bf0c0;
+
+	--ease-expo: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* a label that sits above content: wide, small, uppercase, monospaced */
+@utility eyebrow {
+	font-family: var(--font-mono);
+	font-size: 0.42em;
+	line-height: 1.2;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	font-weight: 500;
+}
+
+/* anything numeric: tabular, tight, monospaced so columns line up */
+@utility num {
+	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.03em;
+}
+
 html {
-	@apply bg-zinc-800;
+	background: var(--color-ink);
+	color-scheme: dark;
+	-webkit-tap-highlight-color: transparent;
+}
+
+body {
+	font-family: var(--font-sans);
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+}
+
+::selection {
+	background: var(--color-lime);
+	color: var(--color-ink);
+}
+
+/* Emphasis inside a slide: the translations mark keywords with
+   text-orange-400, which becomes DDNet's gold with a soft glow — the way the
+   game highlights a personal best. */
+.card .text-orange-400 {
+	color: var(--color-gold);
+	text-shadow: 0 0 0.5em rgb(253 211 0 / 0.45);
+}
+
+/* chalk-line texture: one hairline, used instead of borders everywhere */
+@utility hairline {
+	box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+
+@utility glass {
+	background: rgb(14 14 17 / 0.72);
+	box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+	backdrop-filter: blur(14px) saturate(1.2);
+}
+
+/* ------------------------------------------------------------------ ambient
+   The page is not a flat black field: three cheap layers behind everything.
+   Two soft lights drift for a minute or so (transform only, so they composite),
+   a dot grid gives the frame a blueprint edge, and a grain tile keeps the dark
+   gradients from banding — the failure mode of every near-black gradient. */
+
+.ambient {
+	position: fixed;
+	inset: 0;
+	z-index: 0;
+	overflow: hidden;
+	pointer-events: none;
+	background: var(--color-ink);
+}
+
+.ambient-glow {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 150vmax;
+	height: 150vmax;
+	margin: -75vmax 0 0 -75vmax;
+	border-radius: 50%;
+	will-change: transform;
+}
+
+.ambient-glow-a {
+	background: radial-gradient(circle, rgb(21 68 130 / 0.5) 0%, transparent 58%);
+	animation: ambient-drift-a 46s ease-in-out infinite alternate;
+}
+
+.ambient-glow-b {
+	background: radial-gradient(circle, rgb(253 211 0 / 0.13) 0%, transparent 55%);
+	animation: ambient-drift-b 64s ease-in-out infinite alternate;
+}
+
+@keyframes ambient-drift-a {
+	from {
+		transform: translate3d(-14%, -9%, 0) scale(1);
+	}
+	to {
+		transform: translate3d(12%, 10%, 0) scale(1.18);
+	}
+}
+
+@keyframes ambient-drift-b {
+	from {
+		transform: translate3d(16%, 12%, 0) scale(1.2);
+	}
+	to {
+		transform: translate3d(-12%, -10%, 0) scale(1);
+	}
+}
+
+.ambient-grid {
+	position: absolute;
+	inset: 0;
+	background-image: radial-gradient(rgb(255 255 255 / 0.055) 1px, transparent 1px);
+	background-size: 26px 26px;
+	-webkit-mask-image: radial-gradient(circle at 50% 42%, black 0%, transparent 68%);
+	mask-image: radial-gradient(circle at 50% 42%, black 0%, transparent 68%);
+}
+
+.ambient-grain {
+	position: absolute;
+	inset: 0;
+	opacity: 0.05;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+	background-size: 120px 120px;
+}
+
+/* one tinted wash per map difficulty, crossfaded when the deck moves */
+.ambient-tint {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	transition: opacity 900ms var(--ease-expo);
+	background: radial-gradient(circle at 50% 46%, var(--tint) 0%, transparent 64%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.reveal {
+		animation: none;
+	}
+
+	.ambient-glow {
+		animation: none;
+	}
 }
 
 /* Hide scrollbar for Chrome, Safari and Opera */

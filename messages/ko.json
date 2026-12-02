@@ -8,6 +8,9 @@
 	"card_chart_top_maps": "당신의 {year}년 가장 많이 완료한 5개의 맵",
 	"card_chart_types": "당신의 {year}년 맵 활동",
 	"card_chart_slowest_finishes": "당신의 {year}년 가장 느린 클리어 기록",
+	"card_comeback_verse_1": "맵을 단 하나도 클리어하지 못한 기간은",
+	"card_comeback_verse_2": "{date}에 복귀했습니다",
+	"card_comeback_verse_3": "첫 맵: <span class=\"font-semibold text-orange-400\">{map}</span>",
 	"card_distinct_teammates_verse_1": "올해, 당신은",
 	"card_distinct_teammates_verse_2": "{count}명의 다른 Tee들과",
 	"card_distinct_teammates_verse_3": "팀을 이루어! 정말로 강력한 팀이에요!",
@@ -15,7 +18,9 @@
 	"card_finishes_verse_2": "이 중<br><span class=\"text-orange-400\">{count}번</span>의 골인은",
 	"card_finishes_verse_2_period": [
 		{
-			"declarations": ["input period"],
+			"declarations": [
+				"input period"
+			],
 			"match": {
 				"period=afternoon": "오후",
 				"period=dawn": "새벽",
@@ -24,7 +29,9 @@
 				"period=morning": "오전",
 				"period=night": "밤"
 			},
-			"selectors": ["period"]
+			"selectors": [
+				"period"
+			]
 		}
 	],
 	"card_finishes_verse_3": "이 시간대가 특별한 의미가 있나요?",
@@ -71,6 +78,15 @@
 	"card_returning_voyage_verse_3": "공을 들인 뒤 은퇴한 게임 고수인가요?<br>아니면 일상의 사소한 일들로 맵을 자유롭게 누빌 수 없었나요?<br>게임 안팎에서, 슬럼프는 해돋기 전의 어둠과 같습니다. 극복하면 빛이 찾아옵니다",
 	"card_returning_voyage_verse_4": "지금 이 순간이 끝이 아니라 또 다른",
 	"card_returning_voyage_verse_5": "새로운 시작임을 기억해주세요",
+	"card_ring_verse_1": "일 년의 모든 순간을 하나의 링으로 담았습니다",
+	"card_ring_verse_2": "{total}일 중 <span class=\"font-semibold text-orange-400\">{days}</span>일, 골인을 완료했습니다",
+	"card_ring_verse_3": "최장 연속 기록: <span class=\"font-semibold text-orange-400\">{streak}일</span>",
+	"card_pb_verse_1": "자신의 기록을 갈아치웠습니다",
+	"card_pb_verse_2": "이미 클리어했던 {maps}개의 맵에서",
+	"card_pb_verse_3": "그리고 처음 클리어한 {maps}개의 맵에서도",
+	"card_session_verse_1": "실질적인 휴식 없이 이어진 가장 긴 플레이는",
+	"card_session_verse_2": "{date}",
+	"card_session_verse_3": "그 사이 서로 다른 {maps}개의 맵을 클리어했습니다",
 	"card_runtime_verse_1": "올해 모든 맵 클리어에 소요된 총 시간은",
 	"card_runtime_verse_extra": "또한, <span class=\"font-semibold text-orange-400\">ddstats.tw</span> 통계에 따르면 올해 총 접속 시간은 {duration}이었습니다",
 	"card_runtime_verse_weird": "그런데 왜 클리어 시간이 접속 시간보다 긴 걸까요? 올해 닉네임을 변경하셨나요?",
@@ -87,6 +103,8 @@
 	"card_speed_demon_verse_2": "만에 맵을 클리어하며 기록을 세웠습니다",
 	"card_speed_demon_verse_3a": "독수리의 눈도 결승점을 향하는 당신의 모습을 포착할 수 없습니다",
 	"card_speed_demon_verse_3b": "어떤 맵도 당신의 추격을 피할 수 없습니다",
+	"card_share_verse_1": "골인 중 <span class=\"font-semibold text-orange-400\">{percent}%</span>는 팀 레이스",
+	"card_share_verse_2": "나머지 {solo}번은 팀 0",
 	"card_speedrunner_verse_1": "{date}, <span class=\"font-semibold text-orange-400\">한 시간 안에</span> 단숨에",
 	"card_speedrunner_verse_2": "를 클리어했습니다. 그동안 클리어한 맵 목록입니다",
 	"card_stack_verse_1": "뭉치면 살고 흩어지면 죽는다<br>당신과 다른 {count}명의 플레이어가",
@@ -146,6 +164,7 @@
 	"title_level_designer": "맵 제작자",
 	"title_live_and_learn": "신출내기 티",
 	"title_lone_wolf": "고독한 늑대",
+	"title_long_haul": "어느새 여섯 시간",
 	"title_map_explorer": "개척자",
 	"title_map_master": "신작 헌터",
 	"title_monthly": "월간 집중",
@@ -176,6 +195,9 @@
 	"title_unnamed_hero": "이름 없는 영웅",
 	"title_unblockable": "블록 불가능",
 	"title_unstoppable_duo": "무적의 두 사람",
+	"title_unhealthy": "불규칙한 생활",
+	"title_insomnia": "불면증",
+	"title_year_round": "연중무휴",
 	"title_present_unwrapper": "선물 개봉자",
 	"title_running_man": "러닝맨",
 	"title_praise_the_sun": "태양을 찬양하라",
@@ -185,15 +207,20 @@
 	"title_floor_is_lava": "바닥은 용암",
 	"title_veteran": [
 		{
-			"declarations": ["input years"],
+			"declarations": [
+				"input years"
+			],
 			"match": {
 				"years=*": "{years}년차 고참",
 				"years=10": "10년차 고참",
 				"years=5": "5년차 고참"
 			},
-			"selectors": ["years"]
+			"selectors": [
+				"years"
+			]
 		}
 	],
+	"unit_days": "{count}일",
 	"unit_maps": "{count}개의 맵",
 	"unit_times": "{count}회",
 	"unit_years": "{count}년"

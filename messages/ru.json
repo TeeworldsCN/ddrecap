@@ -8,6 +8,9 @@
 	"card_chart_top_maps": "Ваши Топ-5 наиболее завершенных карт за {year} год",
 	"card_chart_types": "Ваша активность на картах за {year} год",
 	"card_chart_slowest_finishes": "Ваши самые медленные прохождения за {year} год",
+	"card_comeback_verse_1": "Ни одного финиша за",
+	"card_comeback_verse_2": "вы вернулись {date}",
+	"card_comeback_verse_3": "первая карта: <span class=\"font-semibold text-orange-400\">{map}</span>",
 	"card_distinct_teammates_verse_1": "В этом году вы объединились с",
 	"card_distinct_teammates_verse_2": "{count} разными Tee",
 	"card_distinct_teammates_verse_3": "Поистине мощная команда!",
@@ -15,7 +18,9 @@
 	"card_finishes_verse_2": "Из них <span class=\"text-orange-400\">{count} раз</span> это случилось",
 	"card_finishes_verse_2_period": [
 		{
-			"declarations": ["input period"],
+			"declarations": [
+				"input period"
+			],
 			"match": {
 				"period=afternoon": "днём",
 				"period=dawn": "на рассвете",
@@ -24,7 +29,9 @@
 				"period=morning": "утром",
 				"period=night": "ночью"
 			},
-			"selectors": ["period"]
+			"selectors": [
+				"period"
+			]
 		}
 	],
 	"card_finishes_verse_3": "Имеет ли это время для вас особое значение?",
@@ -37,36 +44,53 @@
 	"card_map_type_verse_1": "Ваш самый играемый тип карт —",
 	"card_map_type_verse_2": [
 		{
-			"declarations": ["input count", "input type", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"input type",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "В этом году вы пересекли финишную черту на {type} картах <span class=\"font-semibold text-orange-400\">{count} раза</span>",
 				"plural=one": "В этом году вы пересекли финишную черту на {type} картах <span class=\"font-semibold text-orange-400\">{count} раз</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_map_type_verse_fun": "Кажется, вы открыли для себя истинный способ игры в DDNet",
 	"card_map_verse_1": "Ваша самая играемая карта —",
 	"card_map_verse_2": [
 		{
-			"declarations": ["input finishes", "local plural = finishes: plural"],
+			"declarations": [
+				"input finishes",
+				"local plural = finishes: plural"
+			],
 			"match": {
 				"plural=*": "Вы пересекли её финишную черту <span class=\"font-semibold text-orange-400\">{finishes} раза</span>. Должно быть, у вас к этой карте особая слабость!",
 				"plural=one": "Вы пересекли её финишную черту <span class=\"font-semibold text-orange-400\">{finishes} раз</span>. Должно быть, у вас к этой карте особая слабость!"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_monthly_verse_1": "Ваш самый активный месяц —",
 	"card_monthly_verse_2": "Вы провели <span class=\"font-semibold text-orange-400\">{percent}</span> вашего игрового времени в этом месяце",
 	"card_new_map_verse_1": [
 		{
-			"declarations": ["input completed", "input total", "local plural = total: plural"],
+			"declarations": [
+				"input completed",
+				"input total",
+				"local plural = total: plural"
+			],
 			"match": {
 				"plural=*": "Среди <span class=\"text-orange-400\">{total} новых сложных карт</span>, выпущенных в этом году,<br>вы успешно завершили <span class=\"font-semibold text-orange-400\">{completed}</span> из них",
 				"plural=one": "Среди <span class=\"text-orange-400\">{total} новой сложной карты</span>, выпущенной в этом году,<br>вы успешно завершили <span class=\"font-semibold text-orange-400\">{completed}</span> из них"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_new_map_verse_2": "Это означает, что ваш процент завершения составил",
@@ -98,6 +122,15 @@
 	"card_returning_voyage_verse_3": "Прошло много времени с вашего последнего приключения",
 	"card_returning_voyage_verse_4": "Мы искренне надеемся увидеть вас снова в игре ради",
 	"card_returning_voyage_verse_5": "новых приключений",
+	"card_ring_verse_1": "Целый год, свёрнутый в одно кольцо",
+	"card_ring_verse_2": "за <span class=\"font-semibold text-orange-400\">{days}</span> из {total} дней вы пересекли финишную черту",
+	"card_ring_verse_3": "самая длинная серия без перерыва: <span class=\"font-semibold text-orange-400\">{streak} дней</span>",
+	"card_pb_verse_1": "Вы побили собственные рекорды",
+	"card_pb_verse_2": "на {maps} уже пройденных картах",
+	"card_pb_verse_3": "и на {maps} картах, пройденных впервые",
+	"card_session_verse_1": "Ваш самый долгий заход без настоящего перерыва",
+	"card_session_verse_2": "{date}",
+	"card_session_verse_3": "в нём {maps} разных карт",
 	"card_runtime_verse_1": "Всё ваше гоночное время в этом году в сумме составило",
 	"card_runtime_verse_extra": "Кроме того, согласно <span class=\"font-semibold text-orange-400\">ddstats.tw</span>, вы были онлайн {duration} в этом году",
 	"card_runtime_verse_weird": "Почему-то ваше имя появлялось реже, чем ваши гоночные записи. Возможно, вы меняли имя в этом году?",
@@ -114,6 +147,8 @@
 	"card_speed_demon_verse_2": "после её выхода",
 	"card_speed_demon_verse_3a": "Как демон скорости, оставляющий за собой лишь размытый след",
 	"card_speed_demon_verse_3b": "Ни один выпуск карты не может избежать вашего безжалостного преследования",
+	"card_share_verse_1": "<span class=\"font-semibold text-orange-400\">{percent}%</span> ваших финишей — командные забеги",
+	"card_share_verse_2": "остальные {solo} — команда 0",
 	"card_speedrunner_verse_1": "{date} вы завершили серию из",
 	"card_speedrunner_verse_2": "<span class=\"font-semibold text-orange-400\">в течение часа</span>.<br>Вот карты, которые вы прошли:",
 	"card_stack_verse_1": "Вы и {count} других Ти собрались в стак из",
@@ -127,23 +162,33 @@
 	"card_team_verse_1": "Каждой командной гонке нужен надёжный напарник!",
 	"card_team_verse_2": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "— ваш лучший друг.<br>Вы вместе финишировали <span class=\"font-semibold text-orange-400\">{count} раза</span>",
 				"plural=one": "— ваш лучший друг.<br>Вы вместе финишировали <span class=\"font-semibold text-orange-400\">{count} раз</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_team_verse_3": "Кроме того,",
 	"card_team_verse_4": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "— ваш второй по частоте командный игрок. Вы вместе финишировали <span class=\"font-semibold text-orange-400\">{count} раза</span>",
 				"plural=one": "— ваш второй по частоте командный игрок. Вы вместе финишировали <span class=\"font-semibold text-orange-400\">{count} раз</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"format_dhms": "",
@@ -157,7 +202,7 @@
 	"page_continue": "↓ Прокрутите, чтобы продолжить ↓",
 	"page_continue_mobile": "↓ Свайп вверх, чтобы продолжить ↓",
 	"page_database_time": "Данные актуальны на: {date}",
-	"page_ddnet_recap": "Итоги года в DDNet",
+	"page_ddnet_recap": "Итоги {year} года в DDNet",
 	"page_ddnet_recap_desc": "Посмотрите свои итоги {year} года в DDNet",
 	"page_ddnet_recap_for": "Итоги {year} года в DDNet для {player}",
 	"page_donate": "Угостите кофе",
@@ -191,6 +236,7 @@
 	"title_level_designer": "Дизайнер Уровней",
 	"title_live_and_learn": "Живи и Учись",
 	"title_lone_wolf": "Одинокий Волк",
+	"title_long_haul": "Куда Ушёл Вечер",
 	"title_map_explorer": "Исследователь Карт",
 	"title_map_master": "Мастер Карт",
 	"title_monthly": "Покоритель Календаря",
@@ -221,6 +267,9 @@
 	"title_unnamed_hero": "Безымянный Герой",
 	"title_unblockable": "Неблокируемый",
 	"title_unstoppable_duo": "Неостановимое Дуо",
+	"title_unhealthy": "Нездоровый График",
+	"title_insomnia": "Хроническая Бессонница",
+	"title_year_round": "Круглый Год",
 	"title_present_unwrapper": "Распаковщик Подарков",
 	"title_running_man": "Бегущий Человек",
 	"title_praise_the_sun": "Восхваляй Солнце",
@@ -229,34 +278,66 @@
 	"title_to_the_moon": "На Луну",
 	"title_floor_is_lava": "Пол - это Лава",
 	"title_veteran": "Ветеран {years} лет",
+	"unit_days": [
+		{
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
+			"match": {
+				"plural=*": "{count} дней",
+				"plural=one": "{count} день",
+				"plural=few": "{count} дня",
+				"plural=many": "{count} дней"
+			},
+			"selectors": [
+				"plural"
+			]
+		}
+	],
 	"unit_maps": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} карт",
 				"plural=one": "{count} карту"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"unit_times": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} раза",
 				"plural=one": "{count} раз"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"unit_years": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} года",
 				"plural=one": "{count} год"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	]
 }

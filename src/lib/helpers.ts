@@ -52,6 +52,15 @@ export const time = (date: Date, tz: string, displayLocale: string) => {
 		.toLocaleString({ hour: 'numeric', minute: 'numeric' });
 };
 
+/** the day without the year: tick labels for timelines longer than a day */
+export const dayMonth = (date: Date, tz: string, displayLocale: string) => {
+	let locale = convertLocale(displayLocale);
+	return DateTime.fromJSDate(date)
+		.setLocale(locale)
+		.setZone(tz)
+		.toLocaleString({ month: 'short', day: 'numeric' });
+};
+
 export const datetime = (date: Date, tz: string, displayLocale: string) => {
 	let locale = convertLocale(displayLocale);
 	return DateTime.fromJSDate(date)

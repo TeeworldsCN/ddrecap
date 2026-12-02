@@ -13,7 +13,6 @@
 		"@types/sql.js": "^1.4.9",
 		"chart.js": "^4.5.1",
 		"luxon": "^3.7.2",
-		"msgpackr": "^1.11.9",
 		"prettier": "^3.8.1",
 		"prettier-plugin-svelte": "^3.5.1",
 		"prettier-plugin-tailwindcss": "^0.7.2",

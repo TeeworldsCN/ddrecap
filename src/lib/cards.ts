@@ -4,6 +4,7 @@ import {
 	date,
 	datetime,
 	duration,
+	dayMonth,
 	durationFull,
 	durationMinutes,
 	escapeHTML,
@@ -49,6 +50,8 @@ export type CardItem = CardTextItem | CardBannerItem;
 type Skin = { n?: string; b?: number; f?: number };
 
 export interface CardData {
+	/** DDNet's colour for this map's difficulty: tints the room behind the deck */
+	tint?: string;
 	border?: string;
 	titles?: { bg: string; color: string; text: string }[];
 	content?: CardItem[];
@@ -79,6 +82,16 @@ export interface CardData {
 		var: number;
 	}[];
 	noBackdrop?: boolean;
+	/** one entry per day of the year: drawn as a ring of ticks */
+	ring?: number[];
+	/** [solo, team] finishes: drawn as a donut */
+	share?: [number, number];
+	/** one [start, end] per row, 0..1 along a timeline the card draws */
+	bars?: [number, number][];
+	/** labels under that timeline */
+	ticks?: { x: number; label: string }[];
+	/** cumulative personal bests per week: drawn as a rising line */
+	spark?: number[];
 	chart?: ChartConfiguration;
 }
 
@@ -143,6 +156,9 @@ export const generateCards = async (
 	return cards;
 };
 
+/** how many bars the sitting chart will draw before it starts bucketing */
+const BAR_LIMIT = 160;
+
 const generateCardsInternal = async (
 	getPlayerSkin: (name: string) => Promise<Skin>,
 	maps: {
@@ -189,6 +205,34 @@ const generateCardsInternal = async (
 		return names.slice(0, num);
 	};
 
+	/**
+	 * One bar per finish stops scaling: a sitting can hold thousands of them, and
+	 * that many animated rects locks the tab up for a minute. Two rules decide
+	 * what merges:
+	 *
+	 * - visual distance: a bar is drawn at least 4px wide on a 420px axis, so a
+	 *   gap narrower than that already touches it on screen. Nothing is lost by
+	 *   merging it, and everything is gained by not drawing it: thousands of
+	 *   finishes a few minutes apart are one solid stretch, and should look like
+	 *   one.
+	 * - the count limit: past that, the smallest gaps go first, so the strip
+	 *   keeps its shape instead of dissolving into a smear.
+	 */
+	const mergeBars = (runs: [number, number][], limit: number): [number, number][] => {
+		if (runs.length <= limit) return runs;
+		let threshold = 4.5 / 420;
+		for (;;) {
+			const merged: [number, number][] = [];
+			for (const run of runs) {
+				const last = merged[merged.length - 1];
+				if (last && run[0] - last[1] < threshold) last[1] = Math.max(last[1], run[1]);
+				else merged.push([run[0], run[1]]);
+			}
+			if (merged.length <= limit || threshold >= 1) return merged;
+			threshold *= 1.7;
+		}
+	};
+
 	const generateSwarm = (names: string[], mode: 'player' | 'skin') => {
 		// Generate swarm entries for each team member
 		const swarmEntries: NonNullable<CardData['swarm']> = [];
@@ -210,8 +254,10 @@ const generateCardsInternal = async (
 
 		for (let i = 0; i < names.length; i++) {
 			// Random angle for this member (distribute evenly with some variance)
-			const baseDeg = i * delta * 310 + 140;
-			const baseAngle = (baseDeg + rng() * Math.max(delta * 310 - 8, 0)) * deg2rad;
+			// a full ring: the gap in it used to hold the badge, which now sits
+			// under the card instead
+			const baseDeg = i * delta * 360 + 140;
+			const baseAngle = (baseDeg + rng() * Math.max(delta * 360 - 8, 0)) * deg2rad;
 			const angle = baseAngle;
 
 			// Direction vector
@@ -477,7 +523,7 @@ const generateCardsInternal = async (
 							{
 								data: d.graph_p,
 								borderColor: '#fdd300',
-								backgroundColor: 'rgba(253, 211, 0, 0.1)',
+								backgroundColor: 'rgba(253,211,0,0.14)',
 								fill: true,
 								pointRadius: 0,
 								tension: 0.2,
@@ -501,7 +547,7 @@ const generateCardsInternal = async (
 						scales: {
 							x: {
 								display: true,
-								grid: { color: '#d4d4d855', drawTicks: false, tickColor: '#d4d4d855' },
+								grid: { color: 'rgba(255,255,255,0.16)', drawTicks: false, tickColor: 'rgba(255,255,255,0.16)' },
 								ticks: {
 									color: '#0000',
 									align: 'inner',
@@ -518,7 +564,7 @@ const generateCardsInternal = async (
 							},
 							y: {
 								display: true,
-								grid: { color: '#d4d4d855', drawTicks: false, tickColor: '#d4d4d855' },
+								grid: { color: 'rgba(255,255,255,0.16)', drawTicks: false, tickColor: 'rgba(255,255,255,0.16)' },
 								ticks: {
 									padding: 20,
 									stepSize,
@@ -583,13 +629,9 @@ const generateCardsInternal = async (
 					text: m.card_returning_voyage_verse_5(),
 					rotation: -4
 				},
-				{
-					type: 't',
-					text: m.card_returning_voyage_verse_6()
-				}
 			],
-			background: '/assets/yearly/lf.png',
-			mapper: mapFormat('Lavender Forest')
+			background: '/assets/yearly/castle-echos.png',
+			mapper: mapFormat('Castle Echos')
 		});
 	}
 
@@ -643,10 +685,6 @@ const generateCardsInternal = async (
 					color: '#000',
 					rotation: 4
 				},
-				{
-					type: 't',
-					text: m.card_first_finish_verse_4()
-				}
 			],
 			background: '/assets/yearly/r.png',
 			mapper: mapFormat('Romantic')
@@ -766,8 +804,8 @@ const generateCardsInternal = async (
 			case 'dawn':
 			case 'morning':
 				bg = {
-					background: '/assets/yearly/s.png',
-					mapper: mapFormat('Spoon')
+					background: '/assets/yearly/springlobe-4.png',
+					mapper: mapFormat('Springlobe 4')
 				};
 				break;
 			case 'afternoon':
@@ -818,6 +856,103 @@ const generateCardsInternal = async (
 				}
 			],
 			...bg
+		});
+	}
+
+	// 一年的环形日历：每天一根刻度，先让缺口自己说话
+	if (d.day && d.day.length > 0 && d.tr) {
+		const day = d.day;
+		const played = day.filter((c) => c > 0).length;
+
+		let streak = 0;
+		let run = 0;
+		for (const c of day) {
+			run = c > 0 ? run + 1 : 0;
+			if (run > streak) streak = run;
+		}
+
+		const titles: { bg: string; color: string; text: string }[] = [];
+		if (played / day.length >= 0.4) {
+			titles.push({ bg: '#2a9d8f', color: '#000', text: m.title_year_round() });
+		}
+
+		allTitles.push(...titles);
+		cards.push({
+			titles,
+			ring: day,
+			l: 19,
+			r: 19,
+			content: [
+				{ type: 't', text: m.card_ring_verse_1() },
+				{ type: 't', text: m.card_ring_verse_2({ days: played, total: day.length }) },
+				{ type: 't', text: m.card_ring_verse_3({ streak }) }
+			],
+			background: '/assets/yearly/2024.png',
+			mapper: mapFormat('2024')
+		});
+	}
+
+	// 今年最长的一次离开，以及回来的那一步
+	// 一周不玩很正常，45 天起步才值得说
+	if (d.gap && d.tr && d.gap[0] >= 45 * 86400) {
+		const days = Math.round(d.gap[0] / 86400);
+
+		cards.push({
+			content: [
+				{ type: 't', text: m.card_comeback_verse_1() },
+				{ type: 'b', text: m.unit_days({ count: days }), bg: '#fdd300', color: '#000', rotation: -3 },
+				{ type: 't', text: m.card_comeback_verse_2({ date: date(new Date(d.gap[2] * 1000), tz, locale) }) },
+				{ type: 't', text: m.card_comeback_verse_3({ map: escapeHTML(d.gap[3]) }) }
+			],
+			background: bgMap(d.gap[3]),
+			mapper: mapFormat(d.gap[3])
+		});
+	}
+
+	// 一年里最长的一次连坐：按"坐下到起身"算，不按日历天
+	if (d.bs && d.bsb && d.bsb.length > 0) {
+		const [maps, , start, end] = d.bs;
+		const span = end - start;
+		// a stretch can run for days, so the ticks switch to dates once the axis
+		// is longer than one sitting on a clock
+		const at = (ts: number) =>
+			span > 86400
+				? dayMonth(new Date(Math.round(ts) * 1000), tz, locale)
+				: time(new Date(Math.round(ts) * 1000), tz, locale);
+
+		// a long evening earns a badge; a whole day in the chair earns a worse one
+		const titles: { bg: string; color: string; text: string }[] = [];
+		if (span >= 24 * 3600) {
+			titles.push({ bg: '#2b2d42', color: '#fff', text: m.title_insomnia() });
+		} else if (span >= 12 * 3600) {
+			titles.push({ bg: '#9d0208', color: '#fff', text: m.title_unhealthy() });
+		} else if (span >= 6 * 3600) {
+			titles.push({ bg: '#b45309', color: '#fff', text: m.title_long_haul() });
+		}
+
+		allTitles.push(...titles);
+		cards.push({
+			titles,
+			bars: mergeBars(d.bsb, BAR_LIMIT),
+			ticks: [0, 1 / 3, 2 / 3, 1].map((x) => ({
+				x,
+				label: at(start + span * x)
+			})),
+			b: 52,
+			content: [
+				{ type: 't', text: m.card_session_verse_1() },
+				{
+					type: 'b',
+					text: span >= 86400 ? durationMinutes(span, locale, m) : durationFull(span, locale, m),
+					bg: '#fdd300',
+					color: '#000',
+					rotation: 3
+				},
+				{ type: 't', text: m.card_session_verse_2({ date: date(new Date(start * 1000), tz, locale) }) },
+				{ type: 't', text: m.card_session_verse_3({ maps }) }
+			],
+			background: '/assets/yearly/abyss.png',
+			mapper: mapFormat('Abyss')
 		});
 	}
 
@@ -903,10 +1038,6 @@ const generateCardsInternal = async (
 					color: '#000',
 					text: `<div style="font-size: 0.75em">${durationFull(d.rt, locale, m)}</div>`
 				},
-				{
-					type: 't',
-					text: m.card_runtime_verse_2()
-				}
 			],
 			background: '/assets/yearly/wr.png',
 			mapper: mapFormat('Withered Rose')
@@ -1007,10 +1138,6 @@ const generateCardsInternal = async (
 					text: `${Math.round((d.ymf[1] / d.ymf[0]) * 100)}%`,
 					rotation: -4
 				},
-				{
-					type: 't',
-					text: m.card_new_map_verse_3()
-				}
 			],
 			background: '/assets/yearly/p9.png',
 			mapper: mapFormat('Planet 9')
@@ -1243,7 +1370,7 @@ const generateCardsInternal = async (
 						{
 							data: activity,
 							borderColor: '#fdd300',
-							backgroundColor: 'rgba(253, 211, 0, 0.2)',
+							backgroundColor: 'rgba(253,211,0,0.25)',
 							borderWidth: 3,
 							pointRadius: 4,
 							pointBackgroundColor: '#fdd300',
@@ -1253,7 +1380,7 @@ const generateCardsInternal = async (
 						{
 							data: completion,
 							borderColor: '#60a5fa',
-							backgroundColor: 'rgba(96, 165, 250, 0.2)',
+							backgroundColor: 'rgba(96,165,250,0.2)',
 							borderWidth: 3,
 							pointRadius: 2,
 							pointBackgroundColor: '#60a5fa',
@@ -1277,10 +1404,10 @@ const generateCardsInternal = async (
 					scales: {
 						r: {
 							angleLines: {
-								color: '#d4d4d855'
+								color: 'rgba(255,255,255,0.16)'
 							},
 							grid: {
-								color: '#d4d4d855'
+								color: 'rgba(255,255,255,0.16)'
 							},
 							backgroundColor: '#0000002d',
 							pointLabels: {
@@ -1320,17 +1447,17 @@ const generateCardsInternal = async (
 		} else if (map == 'multeasymap') {
 			titles.push({ bg: '#6b6c4c', color: '#fff', text: m.title_unblockable() });
 		} else if (map.includes('festivity')) {
-			titles.push({ bg: '#f28482', color: '#fff', text: m.title_present_unwrapper() });
+			titles.push({ bg: '#f28482', color: '#000', text: m.title_present_unwrapper() });
 		} else if (map.startsWith('run_')) {
-			titles.push({ bg: '#ffd6a5', color: '#fff', text: m.title_running_man() });
+			titles.push({ bg: '#ffd6a5', color: '#000', text: m.title_running_man() });
 		} else if (map == 'luminati') {
-			titles.push({ bg: '#fbbf24', color: '#fff', text: m.title_praise_the_sun() });
+			titles.push({ bg: '#fbbf24', color: '#000', text: m.title_praise_the_sun() });
 		} else if (map.startsWith('nut_')) {
 			titles.push({ bg: '#8b4513', color: '#fff', text: m.title_nut() });
 		} else if (map == 'grandma') {
-			titles.push({ bg: '#e07a5f', color: '#fff', text: m.title_grandma_visitor() });
+			titles.push({ bg: '#e07a5f', color: '#000', text: m.title_grandma_visitor() });
 		} else if (map.includes('fly')) {
-			titles.push({ bg: '#f0f428', color: '#fff', text: m.title_to_the_moon() });
+			titles.push({ bg: '#f0f428', color: '#000', text: m.title_to_the_moon() });
 		} else if (map.includes('gores')) {
 			titles.push({ bg: '#dc2626', color: '#fff', text: m.title_floor_is_lava() });
 		}
@@ -1385,7 +1512,7 @@ const generateCardsInternal = async (
 						{
 							data: t5mData,
 							borderColor: '#60a5fa',
-							backgroundColor: 'rgba(96, 165, 250, 0.8)',
+							backgroundColor: 'rgba(253,211,0,0.9)',
 							borderWidth: 2,
 							borderRadius: 4,
 							barPercentage: 0.7,
@@ -1584,7 +1711,7 @@ const generateCardsInternal = async (
 										x: [item.x[0], item.x[1]],
 										y: item.y
 									})) as any,
-									backgroundColor: 'rgba(96, 165, 250, 0.4)',
+									backgroundColor: 'rgba(96,165,250,0.45)',
 									borderRadius: 5,
 									borderSkipped: false,
 									barPercentage: 0.95,
@@ -1658,6 +1785,23 @@ const generateCardsInternal = async (
 		});
 	}
 
+	// 刷新自己的记录，一次一次
+	if (d.pb && d.pb[0] > 0 && d.tr && d.tr >= 20) {
+		const [times, mapsImproved, firstMaps] = d.pb;
+		cards.push({
+			spark: d.pbw,
+			b: 34,
+			content: [
+				{ type: 't', text: m.card_pb_verse_1() },
+				{ type: 'b', text: m.unit_times({ count: times }), bg: '#f1faee', color: '#000', rotation: -2 },
+				{ type: 't', text: m.card_pb_verse_2({ maps: mapsImproved }) },
+				{ type: 't', text: m.card_pb_verse_3({ maps: firstMaps }) }
+			],
+			background: '/assets/yearly/g.png',
+			mapper: mapFormat('Grenadium')
+		});
+	}
+
 	if (d.bi && d.bi[2] >= 1) {
 		// 单次最大提升
 		const titles: any[] = [];
@@ -1697,13 +1841,28 @@ const generateCardsInternal = async (
 					text: Math.round((d.bi[2] / (d.bi[1] + d.bi[2])) * 1000) / 10 + '%',
 					rotation: -3
 				},
-				{
-					type: 't',
-					text: m.card_biggest_improvement_verse_4()
-				}
 			],
 			background: '/assets/yearly/nn.png',
 			mapper: mapFormat('Not Novice')
+		});
+	}
+
+	// 一个人过图，还是一群人过图
+	if (d.st && d.st[1] > 0 && (d.st[0] || 0) + d.st[1] >= 20) {
+		const [solo, team] = d.st;
+		const percent = Math.round((team / (solo + team)) * 100);
+
+		cards.push({
+			share: [solo, team],
+			// the chips have to clear the inner edge of the donut
+			l: 24,
+			r: 24,
+			content: [
+				{ type: 't', text: m.card_share_verse_1({ percent }), t: -2 },
+				{ type: 't', text: m.card_share_verse_2({ solo }), b: -2 }
+			],
+			background: '/assets/yearly/mh.png',
+			mapper: mapFormat('Moonshine')
 		});
 	}
 
@@ -1808,7 +1967,7 @@ const generateCardsInternal = async (
 		const titles = [];
 		const count = d.dt.length;
 		if (count >= 50) {
-			titles.push({ bg: '#ff6b6b', color: '#fff', text: m.title_social_butterfly() });
+			titles.push({ bg: '#ff6b6b', color: '#000', text: m.title_social_butterfly() });
 		} else if (count >= 20) {
 			titles.push({ bg: '#4ecdc4', color: '#000', text: m.title_team_player() });
 		} else if (count >= 10) {
@@ -1945,6 +2104,32 @@ const generateCardsInternal = async (
 
 	if (allTitles.filter((t) => !t.exclude).length == 0) {
 		allTitles.push({ bg: '#8338ec', color: '#fff', text: m.title_unnamed_hero() });
+	}
+
+	// Each slide takes its map's difficulty and therefore DDNet's own colour for
+	// it, so the room behind the deck changes hue as the recap moves from a
+	// Novice map to a Brutal one. Read off the mapper caption, which every
+	// map-backed card already carries.
+	const typeTint: Record<string, string> = {
+		Novice: 'rgb(59 165 93 / 0.26)',
+		Moderate: 'rgb(59 130 246 / 0.26)',
+		Brutal: 'rgb(249 115 22 / 0.24)',
+		Insane: 'rgb(168 85 247 / 0.24)',
+		Solo: 'rgb(20 184 166 / 0.22)',
+		Dummy: 'rgb(148 163 184 / 0.21)',
+		Oldschool: 'rgb(253 211 0 / 0.21)',
+		DDmaX: 'rgb(100 116 139 / 0.22)',
+		Race: 'rgb(56 189 248 / 0.22)',
+		Fun: 'rgb(244 114 182 / 0.22)',
+		Event: 'rgb(239 68 68 / 0.22)'
+	};
+
+	const typeByName = new Map((maps ?? []).map((entry) => [entry.name, entry.type]));
+	for (const card of cards) {
+		const plain = (card.mapper ?? '').replace(/<[^>]*>/g, '');
+		const name = plain.split(' by ')[0].trim();
+		const type = typeByName.get(name)?.split('.')[0];
+		if (type && typeTint[type]) card.tint = typeTint[type];
 	}
 
 	return {

@@ -49,6 +49,20 @@ export type YearlyData = {
 	fw: [number, number, string];
 	/** biggest improvement [map, time, delta, timestamp, prevtimestamp] */
 	bi: [string, number, number, number, number];
+	/** longest absence that ended this year [days, left, returned, map] */
+	gap: [number, number, number, string];
+	/** one finish count per day of the local year, 0-based */
+	day: number[];
+	/** the longest single stretch [distinct maps, finishes, start, end] */
+	bs: [number, number, number, number];
+	/** inside it, one [start, end] per finish, 0..1 along the sitting */
+	bsb: [number, number][];
+	/** [solo finishes, finishes with a team] */
+	st: [number, number];
+	/** personal bests this year [beaten times, maps improved, first-time maps] */
+	pb: [number, number, number];
+	/** cumulative personal bests, one bucket per week */
+	pbw: number[];
 	/** [graph] point chart */
 	graph_p: number[];
 	/** [graph] type charts */
@@ -81,7 +95,11 @@ export const query = async (
 	// One NDJSON stream per player from ddquery: a `_player` header with the row
 	// counts, then {"r":[map,time,ts,server]} and {"t":[team,name,map,time,ts]}
 	// rows. Rows are inserted as they arrive, so nothing is buffered.
-	const res = await fetch(`${DDQUERY_URL}/player?name=${encodeURIComponent(name)}`);
+	// `r=2` is a data-shape revision, not a random bust: revision 1 shipped
+	// without any team rows (an unbound `?2` in ddquery killed the join), and the
+	// CDN holds a /player response for a day, so old dumps would keep arriving
+	// for players who asked before the fix. Bump this if the row format changes.
+	const res = await fetch(`${DDQUERY_URL}/player?name=${encodeURIComponent(name)}&r=2`);
 	if (!res.ok || !res.body) throw new Error(`player dump: HTTP ${res.status}`);
 
 	const mapLookup: Record<string, MapList[0]> = {};
@@ -190,7 +208,7 @@ export const query = async (
 	progress(50);
 
 	let queryCount = 0;
-	const totalQuery = 25;
+	const totalQuery = 27;
 
 	const one = (sql: string, args: BindParams = []) => {
 		const stmt = db.prepare(sql, args);
@@ -345,18 +363,25 @@ ON m.Map = r.Map AND m.Points > 0 ORDER BY Time desc LIMIT 1;
 	) as [string, number, number];
 
 	/** Map released this year most finished maps */
+	// the release list is 30-40 maps: letting the join run over every race row
+	// instead of filtering by the map list first cost 1.6s on a 400k-race account
+	const thisYearMapCount =
+		(one(`SELECT COUNT(*) FROM maps WHERE Timestamp >= ? AND Timestamp <= ? AND Points > 0;`, [
+			berlinYearStart,
+			berlinYearEnd
+		])?.[0] as number) || 0;
 	const thisYearMapFinishes = all(
 		`
-WITH thisYearMaps AS (SELECT Type, Map FROM maps WHERE Timestamp >= ? AND Timestamp <= ? AND Points > 0)
-SELECT thisYearMaps.Map, COUNT(race.Map) as Finishes
-FROM race RIGHT JOIN thisYearMaps ON race.Map = thisYearMaps.Map AND Timestamp >= ? AND Timestamp <= ? GROUP BY thisYearMaps.Map ORDER BY Finishes DESC;
-		`,
-		[berlinYearStart, berlinYearEnd, berlinYearStart, yearEnd]
+SELECT race.Map, COUNT(*) AS Finishes FROM race
+WHERE race.Timestamp >= ? AND race.Timestamp <= ?
+  AND race.Map IN (SELECT Map FROM maps WHERE Timestamp >= ? AND Timestamp <= ? AND Points > 0)
+GROUP BY race.Map ORDER BY Finishes DESC;`,
+		[berlinYearStart, yearEnd, berlinYearStart, berlinYearEnd]
 	) as [string, number][];
 
 	/** This year map finishes */
 	const ymf = [
-		thisYearMapFinishes.length,
+		thisYearMapCount,
 		thisYearMapFinishes.filter((data) => data[1]).length,
 		thisYearMapFinishes[0]?.[0],
 		thisYearMapFinishes[0]?.[1]
@@ -470,7 +495,7 @@ GROUP BY t.ID ORDER BY Num DESC LIMIT 1;`,
 			return releaseDate.year == year;
 		})
 		.filter((map) => {
-			const mappers = map.mapper
+			const mappers = (map.mapper ?? '')
 				.split(',')
 				.flatMap((mapper) => mapper.split('&'))
 				.map((mapper) => mapper.trim());
@@ -479,11 +504,14 @@ GROUP BY t.ID ORDER BY Num DESC LIMIT 1;`,
 		.map((map) => map.name);
 	const map = mapperMaps;
 
-	/** run time */
-	const rt = one(`SELECT SUM(Time) FROM race WHERE Timestamp >= ? AND Timestamp <= ?;`, [
-		yearStart,
-		yearEnd
-	])?.[0] as number;
+	/** run time — a bonus part's time is not time spent on the map proper */
+	const raceTimeByMap = all(
+		`SELECT Map, SUM(Time) FROM race WHERE Timestamp >= ? AND Timestamp <= ? GROUP BY Map;`,
+		[yearStart, yearEnd]
+	) as [string, number][];
+	const rt = raceTimeByMap
+		.filter(([map]) => !(mapLookup[map]?.tiles ?? []).includes('BONUS'))
+		.reduce((total, [, time]) => total + (time || 0), 0);
 
 	/** server finishes */
 	const serverFinishes = all(
@@ -581,6 +609,131 @@ FROM race JOIN YearMapTimes ON race.Map = YearMapTimes.Map AND race.Timestamp < 
 		[yearStart, yearEnd]
 	) as [string, number, number, number, number];
 
+	/** Longest absence that ended inside the year. Walking the year in order
+	 * beats a window function over the whole history: one index range scan plus
+	 * the single finish before it, which is all a gap can start from. */
+	const yearRaces = all(
+		`SELECT Timestamp, Time, Map FROM race WHERE Timestamp >= ? AND Timestamp <= ? ORDER BY Timestamp;`,
+		[yearStart, yearEnd]
+	) as [number, number, string][];
+	let gap: [number, number, number, string] | undefined;
+	{
+		let prev = one(`SELECT Timestamp FROM race WHERE Timestamp < ? ORDER BY Timestamp DESC LIMIT 1;`, [
+			yearStart
+		])?.[0] as number | undefined;
+		for (const [ts, , map] of yearRaces) {
+			if (prev != null) {
+				const delta = ts - prev;
+				if (!gap || delta > gap[0]) gap = [delta, prev, ts, map];
+			}
+			prev = ts;
+		}
+	}
+
+	/** The biggest single sitting. A calendar day is the wrong unit: playing
+	 * until 1am and again the same evening is two sittings, while one longer
+	 * sitting can cross midnight. A sitting ends when the player is away for
+	 * more than 30 minutes, and repeats of the same map count once, because
+	 * grinding one map for a better time is not "one more map". */
+	let bs: [number, number, number, number] | undefined;
+	let bsRuns: { start: number; end: number }[] = [];
+	{
+		const BREAK = 30 * 60;
+		// a map's own duration should not read as absence; cap it at an hour
+		const startOf = (ts: number, time: number) => ts - Math.min(time, 3600);
+		let cur: { start: number; end: number; maps: Set<string>; runs: { start: number; end: number }[] } | undefined;
+		// the record is the longest stretch of time, not the most maps: a 14 hour
+		// evening spent on four hard maps is the story worth telling
+		const settle = (c: typeof cur) => {
+			if (!c || c.runs.length < 3) return;
+			const span = c.end - c.start;
+			if (!bs || span > bs[3] - bs[2] || (span === bs[3] - bs[2] && c.maps.size > bs[0])) {
+				bs = [c.maps.size, c.runs.length, c.start, c.end];
+				bsRuns = c.runs;
+			}
+		};
+
+		for (const [ts, time, map] of yearRaces) {
+			const start = startOf(ts, time);
+			if (!cur || start - cur.end > BREAK) {
+				settle(cur);
+				cur = { start, end: ts, maps: new Set([map]), runs: [{ start: ts - time, end: ts }] };
+			} else {
+				cur.end = Math.max(cur.end, ts);
+				cur.maps.add(map);
+				cur.runs.push({ start: ts - time, end: ts });
+			}
+		}
+		settle(cur);
+	}
+
+	let bsb: [number, number][] = [];
+	if (bs) {
+		const [start, end] = [bs[2], bs[3]];
+		const span = Math.max(1, end - start);
+		const clamp = (v: number) => Math.min(1, Math.max(0, v));
+		bsb = bsRuns.map((r) => [clamp((r.start - start) / span), clamp((r.end - start) / span)]);
+	}
+
+	/** Solo finishes vs finishes shared with a team */
+	const st: [number, number] = [
+		tr - ((one(
+			`SELECT COUNT(DISTINCT ID) FROM teamrace WHERE Timestamp >= ? AND Timestamp <= ?;`,
+			[yearStart, yearEnd]
+		)?.[0] as number) || 0),
+		0
+	];
+	st[1] = tr - st[0];
+
+	/** Personal bests: how often this year beat the player's own record */
+	const pb = one(
+		`
+WITH prior AS (SELECT Map, min(Time) AS Best FROM race WHERE Timestamp < ?1 GROUP BY Map),
+year AS (SELECT Map, min(Time) AS Best FROM race WHERE Timestamp >= ?2 AND Timestamp <= ?3 GROUP BY Map)
+SELECT
+	-- a first finish has no record to beat, so only races on maps that were
+	-- already finished before can count as one
+	(SELECT count(*) FROM race r JOIN prior p ON p.Map = r.Map
+	 WHERE r.Timestamp >= ?2 AND r.Timestamp <= ?3 AND r.Time < p.Best),
+	(SELECT count(*) FROM year y JOIN prior p ON p.Map = y.Map WHERE y.Best < p.Best),
+	(SELECT count(*) FROM year y LEFT JOIN prior p ON p.Map = y.Map WHERE p.Map IS NULL);`,
+		[yearStart, yearStart, yearEnd]
+	) as [number, number, number];
+
+	/** cumulative count of those improvements, one bucket per week */
+	const pbEvents = all(
+		`
+WITH prior AS (SELECT Map, min(Time) AS Best FROM race WHERE Timestamp < ?1 GROUP BY Map)
+SELECT r.Timestamp FROM race r JOIN prior p ON p.Map = r.Map
+WHERE r.Timestamp >= ?2 AND r.Timestamp <= ?3 AND r.Time < p.Best
+ORDER BY r.Timestamp;`,
+		[yearStart, yearStart, yearEnd]
+	) as [number][];
+	const pbw = new Array<number>(53).fill(0);
+	for (const [ts] of pbEvents) {
+		const week = Math.min(
+			52,
+			Math.floor((ts - yearStart) / (7 * 86400))
+		);
+		pbw[week]++;
+	}
+	for (let i = 1; i < pbw.length; i++) pbw[i] += pbw[i - 1];
+
+	/** One bucket per day of the year, in the player's own zone */
+	const dayOfYear = all(
+		`
+SELECT CAST(strftime('%j', datetime(Timestamp, 'unixepoch', $offset)) AS INTEGER) - 1 AS D,
+       COUNT(*) AS Cnt
+FROM race WHERE Timestamp >= $yearStart AND Timestamp <= $yearEnd GROUP BY D;`,
+		{ $yearStart: yearStart, $yearEnd: yearEnd, $offset: offset }
+	) as [number, number][];
+
+	const daysInYear = DateTime.fromObject({ year, month: 12, day: 31 }, opt).ordinal;
+	const day = new Array<number>(daysInYear).fill(0);
+	for (const [d, c] of dayOfYear) {
+		if (d >= 0 && d < daysInYear) day[d] = c;
+	}
+
 	const data: Partial<YearlyData> = {
 		ff,
 		tp,
@@ -604,6 +757,13 @@ FROM race JOIN YearMapTimes ON race.Map = YearMapTimes.Map AND race.Timestamp < 
 		sf,
 		fw,
 		bi,
+		gap,
+		day,
+		bs,
+		bsb,
+		st,
+		pb,
+		pbw,
 		graph_fw,
 		graph_lf
 	};

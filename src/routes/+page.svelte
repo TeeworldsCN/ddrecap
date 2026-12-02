@@ -3,7 +3,7 @@
 	import { afterNavigate, goto, replaceState } from '$app/navigation';
 	import { encodeAsciiURIComponent } from '$lib/link';
 	import { fade, slide } from 'svelte/transition';
-	import { datetime, uaIsMobile } from '$lib/helpers';
+	import { uaIsMobile } from '$lib/helpers';
 	import * as qrcode from 'qrcode';
 	import { encodeBase64Url } from '$lib/base64url';
 	import { page } from '$app/state';
@@ -16,6 +16,17 @@
 	import { generateCards, type CardData } from '$lib/cards';
 	import { getLocale, setLocale, type Locale } from '$lib/paraglide/runtime.js';
 	import { CURRENT_YEAR } from '$lib/consts';
+	import {
+		beginCard,
+		press as sfxPress,
+		click as sfxClick,
+		generate as sfxGenerate,
+		enterDeck as sfxEnterDeck,
+		unlock as unlockSound,
+		loadSoundPreference,
+		setSoundEnabled,
+		killBatch
+	} from '$lib/sound';
 	import { chart } from '$lib/chart.svelte.js';
 	import { genPose } from '$lib/pose.js';
 	import { SnowWebGL } from '$lib/snow.js';
@@ -55,11 +66,44 @@
 	} | null;
 	let cardReady = $state(false);
 	let currentCard = $state(-1);
+	let soundOn = $state(true);
 	let scrollRoot = $state(null) as HTMLDivElement | null;
 	let showContent = $state(true);
+	/** true once the intro glide has finished: the copy only assembles after that */
+	let deckRevealed = $state(false);
+
+	/* The room takes the colour of the map on screen: cards carry their
+	   difficulty tint, and two layers crossfade so a change never cuts. */
+	let tintA = $state<string | null>(null);
+	let tintB = $state<string | null>(null);
+	let tintOnA = $state(true);
+	let lastTint = '';
+
+	$effect(() => {
+		if (!browser || currentCard < 0) return;
+		const tint = totalCards?.cards[currentCard]?.tint ?? '';
+		if (tint === lastTint) return;
+		lastTint = tint;
+		if (tintOnA) {
+			tintB = tint || null;
+			tintOnA = false;
+		} else {
+			tintA = tint || null;
+			tintOnA = true;
+		}
+	});
 	let isShareCard = $derived(totalCards && currentCard === totalCards.cards.length - 1);
 
 	let referenceScrollTop = 0;
+	// The deck used to be moved by writing `top` every frame, which re-lays out
+	// the whole column (twenty cards) sixty times a second. A translate does the
+	// same thing on the compositor, and layout stays where it was — every
+	// offsetTop call in here keeps working.
+	let deckY = 0;
+	const setDeckY = (y: number) => {
+		deckY = y;
+		if (scrollRoot) scrollRoot.style.transform = `translate3d(0, ${y}px, 0)`;
+	};
 	let scrollVersion = 0;
 
 	let error = $state(false);
@@ -95,6 +139,9 @@
 		return t1 * t1 * t1 + 1;
 	};
 
+	// the deck settles, it does not stop: a long tail reads as weight
+	const settle = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -9 * t));
+
 	const scorllToPos = (top: number, totalTime: number, easing = easeOut) => {
 		// scroll card into the center of the screen
 		if (overscrollAnimationTimer) {
@@ -108,8 +155,7 @@
 			let start = Date.now();
 			let end = start + totalTime;
 
-			const _scrollRoot = scrollRoot;
-			const startTop = parseFloat(_scrollRoot.style.top) || 0;
+			const startTop = deckY;
 
 			scrollVersion++;
 			const version = scrollVersion;
@@ -119,11 +165,11 @@
 				if (time < end) {
 					const progress = easing((time - start) / (end - start));
 					const currentTop = startTop + (targetTop - startTop) * progress;
-					_scrollRoot.style.top = `${currentTop}px`;
+					setDeckY(currentTop);
 					referenceScrollTop = -currentTop; // Invert to maintain positive reference
 					requestAnimationFrame(update);
 				} else {
-					_scrollRoot.style.top = `${targetTop}px`;
+					setDeckY(targetTop);
 					referenceScrollTop = -targetTop; // Invert to maintain positive reference
 				}
 			};
@@ -131,7 +177,7 @@
 		}
 	};
 
-	const scrollToCard = (id: number, totalTime: number = 500, easing = easeOut) => {
+	const scrollToCard = (id: number, totalTime: number = 760, easing = settle) => {
 		const card = document.querySelector(`#card-${id}`) as HTMLDivElement;
 		if (scrollRoot && card) {
 			const targetTop = card.offsetTop - (window.innerHeight - card.clientHeight) / 2;
@@ -139,10 +185,108 @@
 		}
 	};
 
+	// Every cue a card owns is scheduled the moment it becomes current, with the
+	// same offsets the CSS transitions use, so a badge that lands at 820ms also
+	// *sounds* at 820ms even if the main thread is decoding map art.
+	// achievements climb: each one is pitched by how many came before it, so a
+	// recap of seven badges is a seven-step run instead of seven identical dings
+	const badgeOffset = (index: number) => {
+		const cards = totalCards?.cards ?? [];
+		let n = 0;
+		for (let i = 0; i < index; i++) n += cards[i]?.titles?.length ?? 0;
+		return n;
+	};
+
+	/** tag/medal arrival delays: the CSS uses these for --d, and the cue sheet uses
+	 *  them for the sound, so a badge cannot sound later than it appears */
+	const TAG_STAGGER = { base: 820, step: 240 };
+	const MEDAL_STAGGER = { base: 380, step: 110 };
+
+	/* Badge sounds are scheduled with timers that re-check the deck when they
+	   fire: a badge only sounds if its own animation actually started. Rapid
+	   swiping used to leave a trail of glints for badges that never appeared. */
+	const scheduleBadge = (delayMs: number, step: number, total: number, gain = 1) => {
+		// scheduled on the audio clock (sample accurate) instead of a timer; the
+		// card's sound bus is faded when the deck moves, so a swipe still cancels it
+		sfxPress(delayMs / 1000, step, total, gain);
+	};
+
+	const cueCard = (index: number) => {
+		const cards = totalCards?.cards;
+		if (!cards?.[index] || !soundOn) return;
+
+		if (introOnDeck) introOnDeck = false;
+		else beginCard();
+		const card = cards[index];
+		const offset = badgeOffset(index);
+
+		const total = totalCards?.titles.length ?? 0;
+
+		if (card.format === 'share') {
+			// the summary *is* the achievements, voiced with the same cue: the ladder
+			// from the root, sampled down to 16 notes so a 40-badge recap still
+			// plays a rising run in about a second
+			const all = totalCards?.titles ?? [];
+			// Same cue, same pitches as each badge's own popup — but spread out and
+			// quieter per note: seven glints 75ms apart at full level sum into a
+			// chord, which is why it did not sound like the badges it summarises.
+			const shown = Math.min(all.length, 16);
+			for (let k = 0; k < shown; k++) {
+				const step = shown === 1 ? 0 : Math.round((k * (all.length - 1)) / (shown - 1));
+				scheduleBadge(MEDAL_STAGGER.base + k * MEDAL_STAGGER.step, step, all.length, 0.62);
+			}
+			return;
+		}
+
+		(card.titles ?? []).forEach((_, i) =>
+			scheduleBadge(TAG_STAGGER.base + i * TAG_STAGGER.step, offset + i, total)
+		);
+	};
+
+	// the entry whoosh already covers the intro card's movement
+	let introOnDeck = false;
+
+	let lastCuedCard = -1;
+	$effect(() => {
+		// held back with the copy: a badge that sounds before its card has landed
+		// is a sound with nothing on screen to belong to
+		if (!cardReady || currentCard < 0 || !deckRevealed) return;
+		if (currentCard === lastCuedCard) return;
+		lastCuedCard = currentCard;
+		cueCard(currentCard);
+	});
+
+	// dev hook: `?sfx` renders every cue offline, so the kit can be measured
+	// and looked at (spectrum, loudness) instead of guessed at
+	if (browser && new URLSearchParams(location.search).has('sfx')) {
+		import('$lib/sound').then(async (kit) => {
+			(window as unknown as Record<string, unknown>).__sfxKit = await kit.renderKit();
+		});
+	}
+
+	// the sound switch, restored from the last visit
+	let soundPreferenceRead = false;
+	$effect(() => {
+		if (!browser || soundPreferenceRead) return;
+		soundPreferenceRead = true;
+		soundOn = loadSoundPreference();
+	});
+
+	const toggleSound = () => {
+		unlockSound();
+		soundOn = !soundOn;
+		setSoundEnabled(soundOn);
+		if (soundOn) sfxClick();
+	};
+
+	// the first card gets a longer glide, so the deck arrives instead of jumping
+	let introGlide = true;
+
 	$effect(() => {
 		if (!browser) return;
 		if (currentCard >= 0 && scrollRoot) {
-			scrollToCard(currentCard);
+			scrollToCard(currentCard, introGlide ? 1700 : 760, introGlide ? easeInOut : settle);
+			introGlide = false;
 		}
 	});
 
@@ -300,6 +444,8 @@
 		| null = null;
 
 	const startProcess = async () => {
+		unlockSound();
+		sfxGenerate();
 		const name = data.name;
 		if (!name)
 			return goto(``, {
@@ -386,16 +532,21 @@
 
 		// Initialize scrollRoot position at the bottom
 		if (scrollRoot && scrollRoot.scrollHeight > 0) {
-			scrollRoot.style.top = `${-scrollRoot.scrollHeight}px`;
+			setDeckY(-scrollRoot.scrollHeight);
 			referenceScrollTop = scrollRoot.scrollHeight;
 		}
 
-		await timeout(500);
-		scrollToCard(0, 2000, easeInOut);
-		await timeout(2000);
-
+		await timeout(420);
+		// Let the deck glide in with the card already lit, but hold the copy back:
+		// the stagger used to start while the column was still travelling, which
+		// read as a card assembling mid-air. Input stays locked until it lands.
 		showContent = true;
+		deckRevealed = false;
+		introOnDeck = true;
 		currentCard = 0;
+		sfxEnterDeck();
+		await timeout(1780);
+		deckRevealed = true;
 		startAnimation = false;
 	};
 
@@ -413,7 +564,7 @@
 
 		// Reset scrollRoot position
 		if (scrollRoot) {
-			scrollRoot.style.top = '0px';
+			setDeckY(0);
 		}
 	});
 
@@ -441,7 +592,7 @@
 
 		const delta = dragStart - ev.clientY;
 		if (scrollRoot)
-			scrollRoot.style.top = `${-referenceScrollTop - Math.sign(delta) * Math.pow(Math.abs(delta), 0.5) * 3}px`;
+			setDeckY(-referenceScrollTop - Math.sign(delta) * Math.pow(Math.abs(delta), 0.5) * 3);
 	};
 
 	const updateCardDelta = (delta: number) => {
@@ -477,42 +628,42 @@
 			if (currentCard == current) {
 				scrollToCard(currentCard);
 			}
+		} else if (totalCards && currentCard == totalCards.cards.length - 1) {
+			// the summary is the share card: a tap copies the link. It does not flip
+			// the card open, and there is nothing on it to hide.
+			unlockSound();
+			sfxClick();
+			const text = m.page_share({
+				name: data.name!,
+				year: data.year,
+				link: shareableUrl!
+			});
+
+			try {
+				if (navigator.canShare && navigator.canShare()) {
+					navigator.share({
+						title: m.page_ddnet_recap_for({ player: data.name!, year: data.year }),
+						text: text,
+						url: shareableUrl
+					});
+				}
+			} catch {}
+
+			try {
+				navigator.clipboard.writeText(text);
+				shareInfo = m.page_share_copied();
+				setTimeout(() => {
+					shareInfo = '';
+				}, 2000);
+			} catch {
+				shareError = m.page_share_failed();
+				setTimeout(() => {
+					shareError = '';
+				}, 2000);
+			}
 		} else {
 			showContent = !showContent;
-
-			if (totalCards && currentCard == totalCards.cards.length - 1) {
-				const text = m.page_share({
-					name: data.name!,
-					year: data.year,
-					link: shareableUrl!
-				});
-
-				try {
-					if (navigator.canShare && navigator.canShare()) {
-						navigator.share({
-							title: m.page_ddnet_recap_for({
-								player: data.name!,
-								year: data.year
-							}),
-							text: text,
-							url: shareableUrl
-						});
-					}
-				} catch {}
-
-				try {
-					navigator.clipboard.writeText(text);
-					shareInfo = m.page_share_copied();
-					setTimeout(() => {
-						shareInfo = '';
-					}, 2000);
-				} catch {
-					shareError = m.page_share_failed();
-					setTimeout(() => {
-						shareError = '';
-					}, 2000);
-				}
-			}
+			if (!showContent) killBatch();
 		}
 		draggingPointer = null;
 	};
@@ -536,12 +687,12 @@
 		if (currentCard == current) {
 			// make a overscroll animation
 			if (scrollRoot) {
-				scrollRoot.style.transition = 'top 0.1s ease-out';
-				scrollRoot.style.top = `${-(referenceScrollTop - delta)}px`;
+				scrollRoot.style.transition = 'transform 0.1s ease-out';
+				setDeckY(-(referenceScrollTop - delta));
 				overscrollAnimationTimer = setTimeout(() => {
 					overscrollAnimationTimer = null;
 					if (scrollRoot) {
-						scrollRoot.style.top = `${-referenceScrollTop}px`;
+						setDeckY(-referenceScrollTop);
 						setTimeout(() => {
 							if (scrollRoot) {
 								scrollRoot.style.transition = '';
@@ -586,9 +737,9 @@
 		// after review data is loaded and rendered. scroll to the bottom
 		if (scrollRoot && scrollRoot.scrollHeight > 0) {
 			// Initialize position if not already set
-			if (!scrollRoot.style.top || scrollRoot.style.top === '0px') {
+			if (deckY === 0) {
 				// scroll to bottom
-				scrollRoot.style.top = `${-scrollRoot.scrollHeight}px`;
+				setDeckY(-scrollRoot.scrollHeight);
 				referenceScrollTop = scrollRoot.scrollHeight;
 			}
 		}
@@ -615,6 +766,8 @@
 
 	/** this is needed to grab user's system timezone and navigate to the timezone specific recap page */
 	const goForName = (name: string) => {
+		unlockSound();
+		sfxClick();
 		try {
 			const timezone = DateTime.local().zoneName;
 			goto(`?y=${data.year}&t=${encodeURIComponent(timezone)}&n=${encodeAsciiURIComponent(name)}`, {
@@ -629,6 +782,19 @@
 		}
 	};
 
+	/** polyline through per-bucket values, in svg user units */
+	const sparkPath = (values: number[], x0: number, y0: number, w: number, h: number) => {
+		if (!values || values.length < 2) return '';
+		const max = Math.max(1, ...values);
+		return values
+			.map((v, i) => {
+				const x = x0 + (i / (values.length - 1)) * w;
+				const y = y0 + h - (v / max) * h;
+				return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+			})
+			.join(' ');
+	};
+
 	const getFormat = (format: string | undefined) => {
 		switch (format) {
 			case 'share':
@@ -637,6 +803,17 @@
 				return regularFormat;
 		}
 	};
+
+	// The recap title with the year split out, whatever order the locale puts it
+	// in. Only CJK titles get the two-block treatment: they have no word
+	// boundaries, so the suffix has to be kept whole. Everywhere else the plain
+	// string wraps on spaces the way the language expects, and forcing nowrap
+	// there just overflows the box ("Recapitulação DDNet 2026" on a phone).
+	const CJK = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
+	const recapTitleParts = $derived(m.page_ddnet_recap({ year: data.year }).split(String(data.year)));
+	const recapTitleNeedsCjkWrap = $derived(
+		recapTitleParts.length > 1 && CJK.test(m.page_ddnet_recap({ year: data.year }))
+	);
 
 	// Mobile firefox have layout issues when absolute is layouted before an element is layouted.
 	// This is a hack to force layouting the element and then add the class to make it absolute.
@@ -730,67 +907,76 @@
 </svelte:head>
 
 {#snippet cardSnippet(id: number, card: CardData, format: CardFormat)}
+	{@const isArt = card.noBackdrop === true || card.format === 'share'}
+	<!-- every card leans by its own angle, so the deck never alternates -->
+	{@const tilt = (((id * 37) % 13) - 6) * 1.05}
 	<div
 		id="card-{id}"
 		use:resizeListener={{ active: id == 0 }}
-		class="card relative mx-auto my-8 aspect-square max-w-full max-h-[75svh] transition-[scale] select-none sm:max-w-sm sm:max-h-sm"
+		class="card relative mx-auto my-6 aspect-square w-[min(88vw,74svh)] shrink-0 select-none sm:w-[min(26rem,72svh)] lg:w-[min(32rem,76svh)]"
 		style:font-size="{fontSize}px"
-		class:odd:motion-translate-x-in-[30%]={id == currentCard}
-		class:odd:motion-translate-x-out-[30%]={id != currentCard}
-		class:odd:motion-rotate-in-[12deg]={id == currentCard}
-		class:odd:motion-rotate-out-[12deg]={id != currentCard}
-		class:even:motion-translate-x-in-[-30%]={id == currentCard}
-		class:even:motion-translate-x-out-[-30%]={id != currentCard}
-		class:even:motion-rotate-in-[-12deg]={id == currentCard}
-		class:even:motion-rotate-out-[-12deg]={id != currentCard}
-		class:motion-blur-in-md={id == currentCard}
-		class:motion-blur-out-md={id != currentCard}
-		class:motion-opacity-in-50={id == currentCard}
-		class:motion-opacity-out-50={id != currentCard}
+		style:--tilt="{tilt}deg"
+		class:is-current={id == currentCard}
+		class:is-revealed={deckRevealed && showContent && id == currentCard}
+		class:is-past={id < currentCard}
+		class:is-future={id > currentCard}
+		class:near={Math.abs(id - currentCard) <= 1}
 		class:z-10={id == currentCard}
 	>
 		{#if card.mapper}
 			<div
-				class="motion-duration-250 absolute mt-[-10%] duration-300 ease-out flex h-[10%] w-[75%] flex-col items-center justify-center overflow-hidden rounded-t-[1em] bg-linear-to-r from-cyan-500 to-blue-500 text-white text-[0.5em] ml-(--n) transition-transform"
-				class:translate-y-[50%]={showContent || id != currentCard}
-				class:translate-y-[120%]={id != currentCard}
-				class:delay-500={showContent || id != currentCard}
-				class:rotate-(--r)={showContent || id != currentCard}
-				class:rotate-0={id != currentCard}
-				style="--n: {5 + ((id * 7.25) % 15)}%; --r: {-2 + ((0.0235 + id * 5.32481238) % 1) * 4}deg"
+				class="stagger eyebrow absolute -top-[6%] left-[4%] right-[4%] flex items-center gap-[0.4em] text-[0.34em] text-white/45"
+				style:--d="0ms"
 			>
-				<div
-					class="px-[4%] transition-[height,margin] duration-300 ease-out text-center flex flex-wrap items-center justify-center"
-					class:h-[1.5em]={showContent}
-					class:mb-[1.5em]={showContent}
-					class:h-[4em]={!showContent}
-					class:delay-500={showContent || id != currentCard}
-				>
-					<div>
-						{@html card.mapper}
-					</div>
-				</div>
+				<span class="h-[0.45em] w-[0.45em] shrink-0 rounded-full bg-gold shadow-[0_0_0.5em_#fdd30099]"></span>
+				<span class="truncate">{@html card.mapper}</span>
 			</div>
 		{/if}
 		<div
-			class="card-format absolute h-full w-full bg-cover bg-center overflow-hidden rounded-[1em] bg-white shadow-2xl shadow-black border-[0.05em] border-white/40"
+			class="card-format absolute inset-0 overflow-hidden rounded-[1.15em] bg-ink-2"
 			class:card-active={showContent && id == currentCard}
-			style:border={card.border}
-			style="background-image: url({card.background});"
 		>
+			<!-- the map is the hero: keep it vivid, then lay a shelf of shadow
+			     under the copy so the words sit on something -->
+			<div
+				class="card-bg absolute inset-0 bg-cover bg-center"
+				style="background-image: url({card.background});"
+			></div>
+			{#if !isArt}
+				<div
+					class="absolute inset-0 bg-[radial-gradient(120%_80%_at_50%_8%,transparent_30%,rgba(4,7,12,0.5)_100%)]"
+				></div>
+				<div
+					class="absolute inset-0 bg-linear-to-t from-[#04070c]/88 from-5% via-[#04070c]/30 via-45% to-transparent"
+				></div>
+			{/if}
 			{@render format(id, card)}
+			<div class="card-sheen pointer-events-none absolute inset-0"></div>
 		</div>
 		{#if card.titles}
-			<div class="absolute right-[5%] bottom-[-5%] left-[5%] flex flex-row flex-wrap text-[0.55em]">
+			<div
+				class="absolute -bottom-[6%] left-[2%] right-[2%] z-10 flex flex-row flex-wrap justify-center gap-[1%] text-[0.5em]"
+			>
 				{#each card.titles as title, i}
 					<div
-						class="m-[1%] rounded-[1em] border-[0.1em] motion-delay-(--n) border-t-white/30 border-l-white/30 border-black/30 px-[4%] py-[1%] text-center font-semibold text-nowrap"
-						style="--n: {1 + i * 0.25}s; background-color: {title.bg};{title.color
-							? `color: ${title.color};`
-							: ''}"
-						class:motion-preset-shrink={showContent && id == currentCard}
-						class:opacity-0={!showContent || id != currentCard}
+						class="badge-in flex items-center gap-[0.42em] rounded-[0.34em] bg-[#0b0f16]/88 px-[0.75em] py-[0.3em] text-center text-[1em] font-semibold tracking-wide whitespace-nowrap text-white"
+						style:--d="{TAG_STAGGER.base + i * TAG_STAGGER.step}ms"
+						style="box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 1px color-mix(in oklab, {title.bg} 55%, transparent), 0 0.35em 0.9em -0.35em rgba(0, 0, 0, 0.9);"
 					>
+						<span
+							class="grid h-[1.15em] w-[1.15em] shrink-0 place-items-center rounded-full text-[0.66em] text-[#0b0f16]"
+							style="background: linear-gradient(180deg, color-mix(in oklab, {title.bg} 88%, white) 0%, {title.bg} 55%, color-mix(in oklab, {title.bg} 78%, black) 100%); box-shadow: 0 0 0.55em color-mix(in oklab, {title.bg} 55%, transparent);"
+						>
+							<svg
+								xmlns="http://www.w3.org/2000/svg"
+								viewBox="0 0 24 24"
+								fill="currentColor"
+								class="h-[0.7em] w-[0.7em]"
+								><path
+									d="M12 2l2.4 6.2 6.6.5-5 4.3 1.5 6.5L12 16l-5.5 3.5L8 13 3 8.7l6.6-.5z"
+								/></svg
+							>
+						</span>
 						{title.text}
 					</div>
 				{/each}
@@ -800,17 +986,121 @@
 {/snippet}
 
 {#snippet regularFormat(id: number, card: CardData)}
-	<div
-		class="motion-delay-700 flex h-full w-full items-center justify-center text-[0.8em] transition-[backdrop-filter,box-shadow]"
-		class:motion-opacity-in-0={id == currentCard}
-		class:motion-opacity-out-0={id != currentCard}
-		class:backdrop-blur-xs={showContent && !card.noBackdrop}
-		class:backdrop-brightness-75={showContent && !card.noBackdrop}
-		class:backdrop-saturate-50={showContent && !card.noBackdrop}
-	>
+	{@const isArt = card.noBackdrop === true || card.format === 'share'}
+	<div class="flex h-full w-full items-center justify-center text-[0.8em]">
 		<div class="absolute inset-0 transition-opacity" class:opacity-0={!showContent}>
+			{#if card.ring}
+				<!-- the year as a ring: one tick per day, brighter where more was
+				     finished, so the gaps read before the text explains them -->
+				<svg class="absolute inset-0 h-full w-full" viewBox="0 0 512 512" aria-hidden="true">
+					<circle class="ring-disc" cx="256" cy="256" r="240" fill="rgba(6,9,14,0.62)" />
+					{#each card.ring as count, i}
+						<line
+							x1="256"
+							y1="22"
+							x2="256"
+							y2="50"
+							stroke-width="3"
+							stroke-linecap="round"
+							transform="rotate({(i * 360) / (card.ring.length || 1)} 256 256)"
+							class="ring-tick"
+							style="--d:{(i * 1800) / (card.ring.length || 1)}ms; --o:{count > 0 ? 1 : 0.09}"
+							stroke={count === 0
+								? '#ffffff'
+								: count < 3
+									? '#b99a00'
+									: count < 6
+										? '#fdd300'
+										: '#fff6c0'}
+						/>
+					{/each}
+				</svg>
+			{/if}
+			{#if card.share}
+				{@const total = Math.max(1, card.share[0] + card.share[1])}
+				{@const circ = 2 * Math.PI * 168}
+				{@const soloLen = (card.share[0] / total) * circ}
+				{@const teamLen = circ - soloLen}
+				<!-- solo vs team: two arcs that sweep in from the top -->
+				<svg class="absolute inset-0 h-full w-full" viewBox="0 0 512 512" aria-hidden="true">
+					<circle cx="256" cy="256" r="168" fill="none" stroke="rgba(8,11,17,0.55)" stroke-width="46" />
+					<circle
+						class="arc"
+						cx="256"
+						cy="256"
+						r="168"
+						fill="none"
+						stroke="#f7f7f4" stroke-opacity="0.5"
+						stroke-width="26"
+						transform="rotate(-90 256 256)"
+						stroke-dasharray="{soloLen} {circ}"
+						style="--len:{soloLen}; --d:80ms"
+					/>
+					<circle
+						class="arc"
+						cx="256"
+						cy="256"
+						r="168"
+						fill="none"
+						stroke="#fdd300"
+						stroke-width="26"
+						transform="rotate({-90 + (soloLen / circ) * 360} 256 256)"
+						stroke-dasharray="{teamLen} {circ}"
+						style="--len:{teamLen}; --d:{80 + 700 * (soloLen / circ)}ms"
+					/>
+				</svg>
+			{/if}
+			{#if card.bars}
+				<!-- one line with every run drawn on it: a sitting is a stretch of
+				     time, so the plot is one axis, not a row per map -->
+				<svg class="absolute inset-0 h-full w-full" viewBox="0 0 512 512" aria-hidden="true">
+					<rect
+						x="34"
+						y="250"
+						width="444"
+						height="96"
+						rx="14"
+						fill="rgba(8,10,16,0.46)"
+					/>
+					<line x1="46" y1="302" x2="466" y2="302" stroke="rgba(255,255,255,0.16)" stroke-width="2" />
+					{#each card.bars as run}
+						<rect
+							x={46 + run[0] * 420}
+							y="290"
+							width={Math.max(4, (run[1] - run[0]) * 420)}
+							height="24"
+							rx="12"
+							fill="#fdd300"
+							class="run"
+						/>
+					{/each}
+					{#each card.ticks ?? [] as tick}
+						<text
+							x={46 + tick.x * 420}
+							y="374"
+							text-anchor={tick.x === 0 ? 'start' : tick.x === 1 ? 'end' : 'middle'}
+							font-size="13"
+							fill="rgba(255,255,255,0.5)">{tick.label}</text
+						>
+					{/each}
+				</svg>
+			{/if}
+			{#if card.spark}
+				{@const line = sparkPath(card.spark, 46, 352, 420, 100)}
+				<!-- every personal best of the year, accumulating -->
+				<svg class="absolute inset-0 h-full w-full" viewBox="0 0 512 512" aria-hidden="true">
+					<defs>
+						<linearGradient id="pbFade{id}" x1="0" y1="0" x2="0" y2="1">
+							<stop offset="0%" stop-color="#fdd300" stop-opacity="0.34" />
+							<stop offset="100%" stop-color="#fdd300" stop-opacity="0" />
+						</linearGradient>
+					</defs>
+					<path class="spark-fill" d="{line} L466,452 L46,452 Z" fill="url(#pbFade{id})" />
+					<path class="spark-line" d={line} fill="none" stroke="#fdd300" stroke-width="4" stroke-linejoin="round" />
+				</svg>
+			{/if}
 			{#if card.chart}
-				<div class="absolute inset-[5%]">
+				<div class="stagger absolute inset-[5%]" style:--d="140ms">
 					<canvas
 						class="w-full! h-full!"
 						width="512"
@@ -829,10 +1119,11 @@
 					2.5}%; bottom: {card.b ?? 2.5}%;"
 			>
 				{#if card.content}
-					{#each card.content.filter((t) => t.text) as item}
+					{#each card.content.filter((t) => t.text) as item, itemIndex}
 						{#if item.type == 't'}
 							<div
-								class="rounded-[1em] border-[0.05em] border-zinc-500 bg-zinc-700/90 px-[4%] py-[1%] text-center text-[0.7em]"
+								class="stagger w-fit max-w-full self-center rounded-[0.45em] bg-[#0b0f16]/74 px-[0.55em] py-[0.28em] text-center text-[0.6em] font-medium leading-[1.32] tracking-[-0.005em] text-balance text-[#eef1f6] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.14),0_0.25em_0.8em_-0.2em_rgba(0,0,0,0.8)]"
+								style:--d="{180 + itemIndex * 110}ms"
 								style="transform: rotate({item.rotation ?? 0}deg) translate({item.x ??
 									0}%);margin-top: {item.t ?? 0}%;margin-bottom: {item.b ?? 0}%;{item.max
 									? `
@@ -843,16 +1134,11 @@
 							</div>
 						{:else if item.type == 'b'}
 							<div
-								class="rounded-[0.5em] text-center font-semibold"
+								class="stagger num w-fit max-w-full self-center rounded-[0.3em] bg-gold px-[0.55em] py-[0.12em] text-center text-[0.78em] font-extrabold leading-[1.3] text-[#231a02] shadow-[0_0.14em_0_#a98a00,0_0.35em_0.7em_rgba(0,0,0,0.5)]"
+								style:--d="{180 + itemIndex * 110}ms"
 								class:text-nowrap={item.nr}
-								class:flex-nowrap={item.nr}
 								style="transform: rotate({item.rotation ?? 0}deg) translate({item.x ??
-									0}%);background-color: {item.bg};margin-top: {item.t ??
-									0}%;margin-bottom: {item.b ?? 0}%;{item.color
-									? `color: ${item.color};`
-									: ''};padding-left: {item.px ?? 4.5}%;padding-right: {item.px ??
-									4.5}%;padding-top: {item.py ?? 1.5}%;padding-bottom: {item.py ??
-									1.5}%;min-width: {item.minW ?? 1}%;"
+									0}%);margin-top: {item.t ?? 0}%;margin-bottom: {item.b ?? 0}%;"
 							>
 								{@html item.text}
 							</div>
@@ -885,12 +1171,9 @@
 					{/if}
 					{#if card.leftTeeSkin}
 						<div
-							class="motion-duration-500 motion-delay-700 absolute left-[-10.5%] h-[20%] w-[20%]"
+							class="tee-in tee-in-left absolute left-[-10.5%] h-[20%] w-[20%]"
 							style="top: {card.leftTeeTop ?? 0}%"
-							class:motion-translate-x-in-[-75%]={showContent && id == currentCard}
-							class:motion-translate-x-out-[-75%]={!showContent && id != currentCard}
-							class:motion-rotate-in-[-12deg]={showContent && id == currentCard}
-							class:motion-rotate-out-[-12deg]={!showContent && id != currentCard}
+							style:--d="260ms"
 						>
 							<TeeRender
 								skin={card.leftTeeSkin == 'player' ? profile.skin : card.leftTeeSkin}
@@ -902,12 +1185,9 @@
 					{/if}
 					{#if card.rightTeeSkin}
 						<div
-							class="motion-duration-500 motion-delay-700 absolute right-[-9.5%] h-[20%] w-[20%]"
+							class="tee-in tee-in-right absolute right-[-9.5%] h-[20%] w-[20%]"
 							style="top: {card.rightTeeTop ?? 0}%"
-							class:motion-translate-x-in-[75%]={showContent && id == currentCard}
-							class:motion-translate-x-out-[75%]={!showContent && id != currentCard}
-							class:motion-rotate-in-[12deg]={showContent && id == currentCard}
-							class:motion-rotate-out-[12deg]={!showContent && id != currentCard}
+							style:--d="320ms"
 						>
 							<TeeRender
 								skin={card.rightTeeSkin == 'player' ? profile.skin : card.rightTeeSkin}
@@ -930,17 +1210,16 @@
 			class="absolute top-[2%] right-[2%] bottom-[2%] left-[2%] flex flex-col items-center justify-center gap-[2%]"
 		>
 			<div
-				class="absolute top-0 right-0 bottom-[35%] left-0 flex flex-col grow items-center rounded-[1em] border-[0.1em] border-white/20 overflow-hidden"
-				style:box-shadow={'inset 0 0 4em 0.25em #00000088;'}
+				class="absolute inset-x-0 top-0 bottom-[35%] flex flex-col items-center overflow-hidden rounded-[0.9em] bg-ink/60 ring-1 ring-inset ring-white/12"
 			>
-				<div
-					class="w-full font-semibold text-white bg-black/50 shadow-xl shadow-black/30 text-center p-[0.5%]"
-				>
-					{m.page_badges_for({ year: data.year, name: data.name! })}
+				<div class="w-full border-b border-white/10 px-[2%] py-[1.2%] text-center">
+					<span class="eyebrow text-white/70" style="font-size: 0.9em">
+						{m.page_badges_for({ year: data.year, name: data.name! })}
+					</span>
 				</div>
 
 				<div
-					class="flex grow w-full flex-row flex-wrap place-content-evenly content-evenly justify-evenly"
+					class="flex w-full grow flex-row flex-wrap place-content-evenly content-evenly justify-evenly gap-[1%] p-[2%]"
 					class:text-[0.9em]={titleCount < 10}
 					class:text-[0.8em]={titleCount >= 10 && titleCount < 15}
 					class:text-[0.7em]={titleCount >= 15 && titleCount < 20}
@@ -948,44 +1227,51 @@
 					class:text-[0.5em]={titleCount >= 30}
 				>
 					{#if totalCards?.titles}
-						{#each totalCards.titles as title}
+						{#each totalCards.titles as title, i}
+							{@const hue = title.bg || '#fdd300'}
 							<span
-								class="rounded-[1em] border-[0.1em] border-t-white/30 border-l-white/30 bg-zinc-800/30 border-black/30 px-[2%] py-[0.25%] text-center font-semibold text-nowrap"
-								style="background-color: {title.bg};{title.color ? `color: ${title.color};` : ''}"
+								class="badge-in flex items-center gap-[0.45em] rounded-[0.32em] bg-[#0b0f16]/88 px-[0.65em] py-[0.24em] font-semibold whitespace-nowrap text-white"
+								style:--d="{MEDAL_STAGGER.base + i * MEDAL_STAGGER.step}ms"
+								style="box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 0 1px color-mix(in oklab, {hue} 45%, transparent), 0 0.3em 0.8em -0.3em rgba(0,0,0,0.8);"
 							>
+								<span
+									class="grid h-[1.15em] w-[1.15em] shrink-0 place-items-center rounded-full text-[0.62em] text-[#0b0f16]"
+									style="background: linear-gradient(180deg, color-mix(in oklab, {hue} 88%, white) 0%, {hue} 55%, color-mix(in oklab, {hue} 78%, black) 100%); box-shadow: 0 0 0.5em color-mix(in oklab, {hue} 60%, transparent);"
+								>
+									<svg
+										xmlns="http://www.w3.org/2000/svg"
+										viewBox="0 0 24 24"
+										fill="currentColor"
+										class="h-[0.72em] w-[0.72em]"
+										><path
+											d="M12 2l2.4 6.2 6.6.5-5 4.3 1.5 6.5L12 16l-5.5 3.5L8 13 3 8.7l6.6-.5z"
+										/></svg
+									>
+								</span>
 								{title.text}
 							</span>
 						{/each}
 					{/if}
 				</div>
 			</div>
-			<div
-				class="motion-duration-500 motion-delay-700 absolute top-[70%] left-[-9%] h-[20%] w-[20%]"
-				class:motion-translate-x-in-[-70%]={id == currentCard}
-				class:motion-translate-x-out-[-70%]={id != currentCard}
-				class:motion-rotate-in-[-12deg]={id == currentCard}
-				class:motion-rotate-out-[-12deg]={id != currentCard}
-			>
+			<div class="tee-in tee-in-left absolute left-[-9%] top-[70%] h-[20%] w-[20%]" style:--d="260ms">
 				<TeeRender skin={profile.skin} className="h-full w-full" pose={leftTeePose} />
 			</div>
-			<div
-				class="motion-duration-500 motion-delay-1500 absolute right-[2.5%] bottom-[2.5%] flex h-[30%] w-[30%]"
-				class:motion-opacity-in-0={id == currentCard}
-			>
+			<div class="stagger absolute bottom-[2.5%] right-[2.5%] flex h-[30%] w-[30%]" style:--d="700ms">
 				<div
-					class="absolute top-0 left-0 h-full w-full rounded-[0.8em] bg-cover bg-center bg-[#77bdfa] overflow-hidden border-blue-800/10 border-[0.2em]"
+					class="absolute top-0 left-0 h-full w-full overflow-hidden rounded-[0.8em] bg-paper p-[6%] ring-1 ring-inset ring-black/10"
 				>
 					<div
 						style="background-image: url({shareableQRCode});"
-						class="w-full h-full bg-cover bg-center mix-blend-overlay"
+						class="h-full w-full bg-contain bg-center bg-no-repeat"
 					></div>
 				</div>
 				<div class="absolute bottom-0 w-full flex items-center justify-center">
 					<div
-						class="flex flex-row items-center justify-center rounded-[0.8em] border border-t-white/30 border-l-white/30 border-black/30 translate-y-[50%] px-[3%] py-[1%] text-center text-[0.65em] text-nowrap text-white gap-1 transition-colors"
-						class:bg-red-600={shareError}
-						class:bg-green-600={shareInfo}
-						class:bg-blue-600={!shareError && !shareInfo}
+						class="glass flex translate-y-[50%] flex-row items-center justify-center gap-1 rounded-full px-[3%] py-[1%] text-center text-[0.6em] whitespace-nowrap transition-colors"
+						class:text-red-300={shareError}
+						class:text-mint={shareInfo}
+						class:text-paper={!shareError && !shareInfo}
 					>
 						<svg
 							xmlns="http://www.w3.org/2000/svg"
@@ -1021,6 +1307,14 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 {#key pageKey}
 	<div class="fixed top-0 right-0 bottom-0 left-0 overflow-hidden">
+		<div class="ambient" aria-hidden="true">
+			<div class="ambient-glow ambient-glow-a"></div>
+			<div class="ambient-glow ambient-glow-b"></div>
+			<div class="ambient-grid"></div>
+			<div class="ambient-tint" style:--tint={tintA} style:opacity={tintOnA ? 1 : 0}></div>
+			<div class="ambient-tint" style:--tint={tintB} style:opacity={tintOnA ? 0 : 1}></div>
+			<div class="ambient-grain"></div>
+		</div>
 		<!-- Snow canvas layer -->
 		<canvas bind:this={snowCanvas} class="fixed top-0 left-0 w-full h-full pointer-events-none z-15"
 		></canvas>
@@ -1034,7 +1328,7 @@
 		>
 			<div
 				bind:this={scrollRoot}
-				class="scrollbar-hide pointer-events-none h-full w-full flex-col gap-1 fixed"
+				class="deck scrollbar-hide pointer-events-none h-full w-full flex-col gap-1 fixed"
 				style="top: 0px; left: 0; right: 0;"
 			>
 				{#if totalCards}
@@ -1048,17 +1342,19 @@
 			{#if data.player && cardReady}
 				<div
 					in:slide={{ axis: 'y', duration: 700, delay: 700 }}
-					class="absolute top-0 left-0 z-20 max-w-[calc(100%-72px)] rounded-br-xl bg-blue-600 shadow-lg shadow-blue-800/60 px-4 py-2 font-semibold transition-transform duration-700 ease-in-out"
+					class="absolute top-0 left-0 z-20 max-w-[calc(100%-96px)] px-5 py-4 transition-transform duration-700 ease-in-out"
 					class:-translate-y-100={isShareCard}
 				>
-					{m.page_ddnet_recap_for({ year: data.year, player: data.player.name })}
+					<div class="eyebrow text-white/45" style="font-size: 0.68rem">
+						{m.page_ddnet_recap_for({ year: data.year, player: data.player.name })}
+					</div>
 				</div>
 
 				<div class="absolute right-0 bottom-0 left-0 z-20 flex flex-row">
 					<a
 						data-sveltekit-replacestate
 						href="/"
-						class="-motion-translate-x-in-100 motion-duration-500 motion-delay-100 rounded-tr-xl backdrop-blur-xs flex items-center justify-center bg-black/80 pl-2 pr-4 py-1.5 text-sm text-white hover:bg-zinc-900 gap-1"
+						class="glass m-3 flex items-center justify-center gap-1.5 rounded-full py-2 pl-3 pr-4 text-xs font-medium text-white/80 transition-colors duration-200 hover:text-paper"
 					>
 						<svg
 							xmlns="http://www.w3.org/2000/svg"
@@ -1080,204 +1376,184 @@
 
 			{#if currentCard == 0 && !startAnimation}
 				<div
-					class="absolute right-0 bottom-[8%] left-0 z-20 flex items-center justify-center text-[7svw] sm:text-[4svh]"
+					class="pointer-events-none absolute right-0 bottom-[7%] left-0 z-20 flex items-center justify-center"
 					out:fade
 					in:fade
 				>
-					<div class="motion-preset-oscillate text-[0.7em]">
+					<div class="motion-preset-oscillate eyebrow text-white/35" style="font-size: 0.7rem">
 						{uaIsMobile() ? m.page_continue_mobile() : m.page_continue()}
 					</div>
 				</div>
 			{/if}
 		</div>
 		{#if !totalCards || !cardReady || error}
-			<div
-				class="absolute z-50 flex h-full w-full items-center justify-center bg-zinc-800 px-2"
-				out:fade
-				in:fade
+	<div
+		class="absolute inset-0 z-50 flex flex-col bg-ink/92 px-6 pt-6 pb-8 text-paper"
+		out:fade
+		in:fade
+	>
+		<div
+			class="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_70%_at_50%_-10%,#12233d_0%,transparent_55%)]"
+		></div>
+		<div class="flex items-baseline justify-between pr-28">
+			<span class="eyebrow" style="font-size: 0.68rem" class:text-gold={!error}
+				>{m.page_happy_new_year()}</span
 			>
-				<div
-					class="relative w-100 overflow-hidden rounded-[0.8em] border border-zinc-600 bg-zinc-700 shadow-md transition-all duration-500"
+		</div>
+
+		<!-- anchored, not centred: the heading must sit at the same height whether
+		     the panel below it holds an input, a player card or a progress bar -->
+		<div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+			<div class="mx-auto w-full max-w-sm pt-[clamp(2.5rem,22vh,10rem)]">
+				<h1
+					class="text-[clamp(2.5rem,11vw,4.25rem)] font-semibold leading-[0.9] tracking-[-0.045em]"
 				>
-					<div
-						class="relative flex h-32 items-center justify-center overflow-hidden rounded-t-lg z-10 shadow-lg shadow-[#154482]"
-						style="background: linear-gradient(180deg, #0f233d 0%, #132e52 25%, #143561 50%, #163f75 75%, #154482 100%);"
-					>
-						<!-- Animated shine effect -->
-						<div
-							class="motion-opacity-loop-30 motion-duration-5000 w-full h-full absolute"
-							style="background: linear-gradient(to bottom, transparent, #3175ce99, transparent);"
-						></div>
-						{#if error}
-							<div
-								class="motion-preset-shake rounded-3xl bg-red-700/40 px-8 py-4 text-xl font-bold text-white backdrop-blur-xs"
-							>
-								UNKNOWN_ERROR
-							</div>
-						{:else}
-							<div class="relative z-10">
-								<div class="rounded-2xl px-8 py-4 text-center">
-									<div
-										class="w-full flex items-center justify-center text-xl font-extrabold text-nowrap mb-1 text-amber-300 relative"
-									>
-										<div class="absolute glow-text">
-											{m.page_happy_new_year()}
-										</div>
-										{m.page_happy_new_year()}
-									</div>
-									<div
-										class="text-xl font-bold tracking-wide text-white text-shadow-lg text-shadow-black/30"
-									>
-										{m.page_ddnet_recap({ year: data.year })}
-									</div>
-									<div class="text-sm mt-2 font-normal text-shadow-lg text-shadow-black/30">
-										{m.page_powered_by()}
-										<a
-											class="hover:brightness-125 transition-all font-medium text-orange-400"
-											href="https://teeworlds.cn">teeworlds.cn</a
-										>
-									</div>
-								</div>
-							</div>
-						{/if}
+					{#if recapTitleParts.length === 1}
+						<!-- a locale that names the year in another way, or not at all -->
+						{recapTitleParts[0]}
+					{:else if recapTitleNeedsCjkWrap}
+						<!-- "DDNet 2026" and "年度总结" are separate blocks: Chinese and
+						     Japanese have no word boundaries, so a free wrap splits the
+						     suffix mid-word ("年度总" / "结"). Each half stays whole and
+						     the line breaks between them. -->
+						<span class="inline-block whitespace-nowrap"
+							>{recapTitleParts[0]}<span
+								class="num font-extrabold text-gold [text-shadow:0_0.06em_0_#a98a00,0_0_0.5em_#fdd30044]"
+								>{data.year}</span
+							></span
+						>
+						<span class="inline-block whitespace-nowrap"
+							>{recapTitleParts.slice(1).join(String(data.year))}</span
+						>
+					{:else}
+						{recapTitleParts[0]}<span
+							class="num font-extrabold text-gold [text-shadow:0_0.06em_0_#a98a00,0_0_0.5em_#fdd30044]"
+							>{data.year}</span
+						>{recapTitleParts.slice(1).join(String(data.year))}
+					{/if}
+				</h1>
+				<div class="mt-5 mb-1 h-px w-full bg-white/12"></div>
+
+				{#if error}
+					<div class="mt-8">
+						<p class="num text-sm text-hotpink">{data.error ?? 'UNKNOWN_ERROR'}</p>
+						<button
+							class="mt-5 w-full cursor-pointer rounded-full bg-paper px-5 py-3 font-semibold text-ink transition-transform duration-200 ease-out hover:scale-[1.01] active:scale-[0.99]"
+							onclick={() => goto(``)}
+						>
+							{m.page_go_back()}
+						</button>
 					</div>
-					<div class="h-55 flex items-center px-8 py-4">
-						<div class="w-full">
-							{#if error}
-								<div class="flex w-full flex-col items-center justify-center gap-4">
-									<div class="flex flex-col">
-										<button
-											class="motion-translate-x-in-[-200%] motion-duration-1000 motion-delay-200 rounded bg-blue-500 px-4 py-2 text-nowrap text-white hover:bg-blue-600"
-											onclick={() => goto(``)}
-										>
-											{m.page_go_back()}
-										</button>
-									</div>
-								</div>
-							{:else if data.player}
-								{#if loadingProgress >= 0}
-									<div
-										class="flex flex-col items-center justify-center gap-2 w-full"
-										out:fade
-										in:fade
-									>
-										<p class="font-bold">
-											{m.page_ddnet_recap_for({ year: data.year, player: data.name })}
-										</p>
-										<div class="flex items-center justify-center gap-2">
-											<span>{m.page_loading()}</span>
-											<span class="w-14 text-center">{Math.round(loadingProgress * 100)}%</span>
-										</div>
-										<div
-											class="h-5 w-full overflow-hidden rounded border border-sky-700 bg-sky-900"
-										>
-											<div
-												class="h-full rounded bg-sky-600 transition-all duration-300 ease-out shadow-lg shadow-sky-500/50"
-												style="width: {loadingProgress *
-													100}%; box-shadow: 0 0 10px rgba(14, 165, 233, 0.5), 0 0 20px rgba(14, 165, 233, 0.3), 0 0 30px rgba(14, 165, 233, 0.2);"
-											></div>
-										</div>
-									</div>
-								{:else}
-									{#key data.player.name}
-										<div out:fade>
-											<div
-												class="motion-translate-x-in-[-200%] motion-rotate-in-12 motion-duration-1000 motion-delay-100 flex items-center justify-center gap-8"
-											>
-												<TeeRender className="relative h-20 w-20" skin={profile.skin} />
-												<div class="font-semibold text-zinc-300">
-													<div>{data.player.name}</div>
-													<div class="font-normal">
-														{m.page_points_info({ points: `${data.player.points} pts` })}
-													</div>
-												</div>
-											</div>
-											<div class="flex flex-col">
-												<button
-													class="motion-translate-x-in-[-200%] motion-duration-1000 motion-delay-200 mt-2 rounded disabled:bg-blue-500 disabled:opacity-50 bg-blue-500 px-4 py-2 text-nowrap text-white hover:bg-blue-600 cursor-pointer"
-													onclick={startProcess}
-												>
-													{m.page_start_recap()}
-												</button>
-											</div>
-											<div class="h-8"></div>
-											<div class="absolute right-0 bottom-0 left-0 flex flex-row">
-												<a
-													data-sveltekit-replacestate
-													href="/"
-													class="motion-translate-x-in-[-200%] motion-duration-1000 motion-delay-300 rounded-tr bg-zinc-800 px-4 py-2 text-white hover:bg-zinc-900"
-												>
-													{m.page_change_name()}
-												</a>
-											</div>
-										</div>
-									{/key}
-								{/if}
-							{:else}
-								{#key 'entry'}
-									<div class="flex flex-col gap-2">
-										<p class="text-sm text-zinc-300">
-											{m.page_enter_player_name()}
-											{#if data.error}
-												<span class="motion-text-loop-red-400 text-red-500">
-													{data.error}
-												</span>
-											{/if}
-										</p>
-										<input
-											type="text"
-											class="w-full rounded border border-zinc-500 bg-zinc-600 px-3 py-2 text-sm font-normal shadow-md md:flex-1"
-											bind:value={gotoName}
-											autocomplete="off"
-											autocorrect="off"
-											autocapitalize="off"
-											spellcheck="false"
-											onkeydown={(ev) => {
-												if (ev.key == 'Enter') {
-													if (gotoName) goForName(gotoName);
-												}
-											}}
-										/>
-										<button
-											class="rounded bg-blue-500 px-4 py-2 text-white hover:bg-blue-600 disabled:bg-blue-500 disabled:opacity-50
-										cursor-pointer"
-											onclick={() => {
-												if (gotoName) goForName(gotoName);
-											}}
-										>
-											{m.page_go()}
-										</button>
-										<p class="text-sm">
-											{m.page_database_time({
-												date: browser
-													? datetime(
-															new Date(data.databaseTime * 1000),
-															data.tz ?? DateTime.local().zoneName,
-															getLocale()
-														)
-													: ''
-											})}
-										</p>
-									</div>
-								{/key}
-							{/if}
+				{:else if data.player}
+					<div class="mt-7 flex items-center gap-4">
+						<div
+							class="relative grid h-16 w-16 shrink-0 place-items-center rounded-[0.55em] bg-[#0b0f16]/85 p-1.5 ring-1 ring-gold/30 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_0.4em_1em_-0.4em_rgba(0,0,0,0.9)]"
+						>
+							<TeeRender className="h-full w-full" skin={profile.skin} />
+						</div>
+						<div class="min-w-0">
+							<div class="truncate text-2xl font-semibold tracking-[-0.03em]">
+								{data.player.name}
+							</div>
+							<div class="mt-0.5 text-sm font-semibold text-gold">
+								{m.page_points_info({ points: `${data.player.points} pts` })}
+							</div>
 						</div>
 					</div>
-				</div>
-			</div>
-		{/if}
 
-		{#if totalCards && cardReady && !error && !startAnimation}
+					{#if loadingProgress >= 0}
+						<div class="mt-9">
+							<div class="flex items-baseline justify-between">
+								<span class="eyebrow text-white/40" style="font-size: 0.62rem"
+									>{m.page_loading()}</span
+								>
+								<span class="num text-2xl leading-none"
+									>{Math.round(loadingProgress * 100)}<span class="text-base text-white/35"
+										>%</span
+									></span
+								>
+							</div>
+							<div class="mt-2.5 h-[3px] w-full overflow-hidden rounded-full bg-white/12">
+								<div
+									class="h-full rounded-full bg-gold transition-[width] duration-300 ease-out"
+									style="width: {loadingProgress * 100}%"
+								></div>
+							</div>
+						</div>
+					{:else}
+						<button
+							class="mt-9 w-full cursor-pointer rounded-[0.5em] bg-gold px-5 py-3.5 text-base font-bold text-[#231a02] shadow-[0_0.28em_0_#a98a00,0_0.9em_1.6em_-0.6em_rgba(253,211,0,0.55)] transition-all duration-150 ease-out hover:brightness-105 active:translate-y-[0.2em] active:shadow-[0_0.08em_0_#a98a00]"
+							onclick={startProcess}
+						>
+							{m.page_start_recap()}
+						</button>
+						<a
+							data-sveltekit-replacestate
+							href="/"
+							class="mt-4 block w-full text-center text-sm text-white/40 transition-colors duration-200 hover:text-paper"
+						>
+							{m.page_change_name()}
+						</a>
+					{/if}
+				{:else}
+					<div class="mt-7 flex flex-col gap-3">
+						<p class="text-sm text-white/45">
+							{m.page_enter_player_name()}
+							{#if data.error}
+								<span class="text-hotpink">{data.error}</span>
+							{/if}
+						</p>
+						<input
+							type="text"
+							class="hairline w-full rounded-full bg-white/5 px-5 py-3 text-base text-paper outline-none transition-colors duration-200 placeholder:text-white/25 focus:bg-white/10"
+							bind:value={gotoName}
+							placeholder={m.page_enter_player_name()}
+							autocomplete="off"
+							autocorrect="off"
+							autocapitalize="off"
+							spellcheck="false"
+							onkeydown={(ev) => {
+								if (ev.key == 'Enter') {
+									if (gotoName) goForName(gotoName);
+								}
+							}}
+						/>
+						<button
+							class="w-full cursor-pointer rounded-[0.5em] bg-gold px-5 py-3 font-bold text-[#231a02] shadow-[0_0.28em_0_#a98a00] transition-all duration-150 ease-out hover:brightness-105 active:translate-y-[0.2em] active:shadow-[0_0.08em_0_#a98a00]"
+							onclick={() => {
+								if (gotoName) goForName(gotoName);
+							}}
+						>
+							{m.page_go()}
+						</button>
+					</div>
+				{/if}
+			</div>
+		</div>
+
+		<div class="mx-auto w-full max-w-sm">
+			<p class="text-xs text-white/25">
+				{m.page_powered_by()}
+				<a class="text-white/50 transition-colors hover:text-lime" href="https://teeworlds.cn"
+					>teeworlds.cn</a
+				>
+			</p>
+		</div>
+	</div>
+{/if}
+
+{#if totalCards && cardReady && !error && !startAnimation}
 			<div
-				class="fixed right-0.5 top-1/2 transform -translate-y-1/2 z-30 flex flex-col items-center gap-2 w-3"
+				class="fixed right-2 top-1/2 z-30 flex w-1 -translate-y-1/2 flex-col items-center gap-1.5"
 			>
 				{#each totalCards.cards as _, i}
 					<div
 						aria-label="card {i + 1}"
-						style="--n: {i * 25}ms"
-						class="w-2 h-2 rounded-full transition-all duration-300 motion-opacity-in-0 border border-blue-100/50 motion-scale-in-0 motion-delay-(--n) shadow shadow-black/50
-					
-						{i === currentCard ? 'w-3 h-3 bg-linear-to-r from-blue-400 to-teal-400' : 'bg-white/10'}"
+						style="--n: {i * 20}ms"
+						class="w-[3px] rounded-full motion-opacity-in-0 motion-scale-in-0 motion-delay-(--n) transition-all duration-300 {i ===
+						currentCard
+							? 'h-5 bg-gold'
+							: 'h-2.5 bg-white/15'}"
 					></div>
 				{/each}
 			</div>
@@ -1287,7 +1563,7 @@
 			href={getLocale() == 'zh-CN'
 				? `https://ifdian.net/order/create?user_id=86452e60dba811ed862c5254001e7c00&remark=${encodeURIComponent(`为 TWCN ${CURRENT_YEAR} 年度总结打赏`)}&affiliate_code=ddnet`
 				: 'https://ko-fi.com/tsfreddie'}
-			class="absolute z-100 right-0 top-0 rounded-bl-xl bg-purple-600 px-3 py-2 text-white hover:bg-purple-800 hover:duration-200 shadow-lg shadow-purple-800/40 flex items-center gap-2 group text-sm transition-all duration-700 ease-in-out"
+			class="glass group absolute right-0 top-0 z-100 flex items-center gap-2 rounded-bl-2xl px-3 py-2 text-sm text-paper/80 transition-all duration-700 ease-in-out hover:text-paper"
 			class:translate-x-[calc(100%-42px)]={cardReady && !isShareCard}
 			title="Buy me a coffee"
 			target="_blank"
@@ -1316,12 +1592,48 @@
 			</span>
 		</a>
 
-		<div
-			class="absolute z-100 right-0 bottom-0 rounded-tl-xl bg-blue-500 pl-4 pr-2 py-0.5 flex items-center gap-4"
-		>
-			<div class="text-xs flex flex-col items-center justify-center">
-				<div>{m.page_timezone()}</div>
-				<div>{data.tz ?? DateTime.local().zoneName}</div>
+		<div class="glass absolute bottom-0 right-0 z-100 flex items-center gap-3 rounded-tl-2xl py-1.5 pl-2 pr-2">
+			<button
+				class="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-white/55 transition-colors duration-200 hover:bg-white/10 hover:text-paper"
+				class:text-gold={soundOn}
+				onclick={toggleSound}
+				aria-pressed={soundOn}
+				aria-label="sound"
+				title="sound"
+			>
+				{#if soundOn}
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						width="17"
+						height="17"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						><path d="M11 5 6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7"
+						/><path d="M18.5 5.5a9 9 0 0 1 0 13" /></svg
+					>
+				{:else}
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						width="17"
+						height="17"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						><path d="M11 5 6 9H3v6h3l5 4z" /><path d="m16 9 5 6" /><path d="m21 9-5 6"
+						/></svg
+					>
+				{/if}
+			</button>
+			<div class="flex flex-col items-start justify-center">
+				<div class="eyebrow text-white/35" style="font-size: 0.55rem">{m.page_timezone()}</div>
+				<div class="num text-[11px] text-white/70">{data.tz ?? DateTime.local().zoneName}</div>
 			</div>
 			<div class="relative">
 				<button
@@ -1346,13 +1658,13 @@
 				{#if dropdownOpen}
 					<div
 						in:slide={{ duration: 300, easing: easeOut }}
-						class="absolute bottom-full right-0 mb-1 text-sm bg-slate-600/70 backdrop-blur-xs rounded-lg shadow-lg z-10 grid grid-cols-2 min-w-72 overflow-hidden"
+						class="glass absolute bottom-full right-0 mb-2 z-10 grid min-w-72 grid-cols-2 overflow-hidden rounded-2xl text-sm shadow-2xl shadow-black/60"
 					>
 						{#each locales as locale}
 							<button
-								class="border-b border-r border-slate-800 text-left w-full px-3 py-1.5 text-white text-nowrap hover:bg-slate-700 cursor-pointer {locale.code ===
+								class="w-full cursor-pointer whitespace-nowrap border-b border-white/5 px-3 py-2 text-left text-white/80 transition-colors hover:bg-white/10 hover:text-paper {locale.code ===
 								getLocale()
-									? 'bg-slate-500'
+									? 'text-lime'
 									: ''}"
 								onclick={async () => {
 									scrollVersion = -100;
@@ -1393,18 +1705,6 @@
 		user-select: text;
 	}
 
-	@keyframes glow {
-		0% {
-			opacity: 0.2;
-		}
-		50% {
-			opacity: 1;
-		}
-		100% {
-			opacity: 0.2;
-		}
-	}
-
 	@keyframes teeIn {
 		0% {
 			transform: translateX(var(--vx)) translateY(var(--vy));
@@ -1420,25 +1720,310 @@
 		transform: translateX(var(--vx)) translateY(var(--vy));
 	}
 
-	.glow-text {
-		animation: glow 3.5s ease-in-out infinite;
-		text-shadow:
-			0 0 40px rgba(255, 195, 106, 1),
-			0 0 20px rgba(255, 203, 92, 1),
-			0 2px 8px rgba(0, 0, 0, 0.9),
-			0 4px 16px rgba(255, 195, 85, 1);
+	/* ------------------------------------------------------------------
+	   The deck. Every card carries its own tilt (set from its index), so
+	   the stack reads as a handful of cards put down by hand rather than a
+	   rota of left-right-left. The column itself is what moves; the cards
+	   only lean, shrink and dim as they leave the centre.
+	   ------------------------------------------------------------------ */
+	.card {
+		--tilt: 0deg;
+		transform-origin: 50% 60%;
+		transition:
+			transform 900ms cubic-bezier(0.2, 1, 0.28, 1),
+			opacity 600ms var(--ease-expo);
+	}
+
+	.card.near {
+		will-change: transform, opacity;
+	}
+
+	/* arriving cards settle with a little overshoot, like a card dropped
+	   onto a table */
+	.card.is-current {
+		transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+		opacity: 1;
+		transition-timing-function: cubic-bezier(0.16, 1.25, 0.3, 1);
+	}
+
+	/* above the fold: thrown up and away, tipped over, smaller */
+	.card.is-past {
+		transform: translate3d(-2%, -18%, 0) rotate(calc(var(--tilt) * -1.4)) scale(0.82);
+		opacity: 0.14;
+	}
+
+	/* below the fold: the next one waits, small and tipped the other way */
+	.card.is-future {
+		transform: translate3d(2%, 18%, 0) rotate(calc(var(--tilt) * 1.4)) scale(0.86);
+		opacity: 0.14;
+	}
+
+	.card.is-revealed .card-format::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		border: 2px solid var(--color-gold);
+		opacity: 0;
+		pointer-events: none;
+		animation: card-flash 900ms var(--ease-expo) 80ms 1 both;
+	}
+
+	@keyframes card-flash {
+		0% {
+			opacity: 0;
+			transform: scale(0.99);
+		}
+		18% {
+			opacity: 0.85;
+		}
+		100% {
+			opacity: 0;
+			transform: scale(1.02);
+		}
+	}
+
+	/* one sweep of light as the card lands */
+	.card-sheen {
+		background: linear-gradient(
+			100deg,
+			transparent 20%,
+			rgb(255 255 255 / 0.36) 48%,
+			rgb(255 245 200 / 0.5) 52%,
+			transparent 78%
+		);
+		opacity: 0;
+		transform: translateX(-130%) skewX(-12deg);
+	}
+
+	.card.is-revealed .card-sheen {
+		animation: card-sheen 1100ms var(--ease-expo) 120ms 1 both;
+	}
+
+	@keyframes card-sheen {
+		0% {
+			opacity: 0;
+			transform: translateX(-130%) skewX(-12deg);
+		}
+		22% {
+			opacity: 0.9;
+		}
+		100% {
+			opacity: 0;
+			transform: translateX(130%) skewX(-12deg);
+		}
+	}
+
+	/* the art drifts against the card, so the panel and its map are not one
+	   flat plane sliding around */
+	.card-bg {
+		transition: transform 1400ms var(--ease-expo);
+	}
+
+	.card.is-past .card-bg {
+		transform: translate3d(0, -10%, 0) scale(1.16);
+	}
+
+	.card.is-future .card-bg {
+		transform: translate3d(0, 10%, 0) scale(1.16);
+	}
+
+	.card.is-current .card-bg {
+		transform: translate3d(0, 0, 0) scale(1.02);
+	}
+
+	/* the copy assembles itself, one line at a time */
+	.stagger {
+		opacity: 0;
+		transform: translate3d(0, 0.8em, 0) scale(0.96);
+		transition:
+			opacity 420ms var(--ease-expo),
+			transform 760ms var(--ease-expo);
+		transition-delay: var(--d, 0ms);
+	}
+
+	.card.is-revealed .stagger {
+		opacity: 1;
+		transform: none;
+	}
+
+	/* charts drawn inside the card. Delays are only carried on the way in, so
+	   tapping to hide clears the whole thing at once instead of unwinding it. */
+	.ring-disc {
+		opacity: 0;
+		transition: opacity 520ms var(--ease-expo);
+	}
+
+	.card.is-revealed .ring-disc {
+		opacity: 1;
+	}
+
+	.ring-tick {
+		opacity: 0;
+		transition: opacity 300ms linear;
+	}
+
+	.card.is-revealed .ring-tick {
+		opacity: var(--o, 1);
+		transition-delay: var(--d, 0ms);
+	}
+
+	.arc {
+		stroke-dashoffset: var(--len, 0);
+		transition: stroke-dashoffset 820ms var(--ease-expo);
+	}
+
+	.card.is-revealed .arc {
+		stroke-dashoffset: 0;
+		transition-delay: var(--d, 0ms);
+	}
+
+	/* every run grows at once and is done in a second and a half: a sitting can
+	   hold a couple hundred runs, and a stagger per run would take forever */
+	.run {
+		transform-box: fill-box;
+		transform-origin: left center;
+		transform: scaleX(0);
+		transition: transform 1500ms var(--ease-expo);
+	}
+
+	.card.is-revealed .run {
+		transform: scaleX(1);
+	}
+
+	.spark-line {
+		stroke-dasharray: 1400;
+		stroke-dashoffset: 1400;
+		transition: stroke-dashoffset 1300ms var(--ease-expo);
+	}
+
+	.card.is-revealed .spark-line {
+		stroke-dashoffset: 0;
+		transition-delay: 140ms;
+	}
+
+	.spark-fill {
+		opacity: 0;
+		transition: opacity 700ms var(--ease-expo);
+	}
+
+	.card.is-revealed .spark-fill {
+		opacity: 1;
+		transition-delay: 860ms;
+	}
+
+	/* leaving: drop the delay so the exit is one gesture */
+	.card.is-past .stagger,
+	.card.is-future .stagger {
+		transition-delay: 0ms;
+		transition-duration: 260ms;
+	}
+
+	/* tapping to hide clears the frame at once: the stagger delays belong to the
+	   entrance, and waiting 820ms + 240ms per badge to hide them reads as lag */
+	.card.is-current:not(.is-revealed) .stagger,
+	.card.is-current:not(.is-revealed) .badge-in,
+	.card.is-current:not(.is-revealed) .tee-in {
+		transition-delay: 0ms;
+		transition-duration: 180ms;
+	}
+
+	/* achievements are stamped on after the copy has landed — they come in
+	   late, one at a time, with a little overshoot, the way a badge is pressed
+	   onto a card rather than faded in with the rest */
+	.badge-in {
+		position: relative;
+		opacity: 0;
+		transform: translate3d(0, 0.45em, 0) scale(0.8) rotate(-7deg);
+		transition:
+			opacity 380ms var(--ease-expo),
+			transform 620ms cubic-bezier(0.34, 1.56, 0.64, 1);
+		transition-delay: var(--d, 0ms);
+	}
+
+	.badge-in::after {
+		content: '';
+		position: absolute;
+		inset: -0.25em;
+		border-radius: inherit;
+		border: 1px solid var(--color-gold);
+		opacity: 0;
+	}
+
+	.card.is-revealed .badge-in::after {
+		animation: badge-ring 900ms ease-out var(--d, 0ms) 1 both;
+	}
+
+	@keyframes badge-ring {
+		0% {
+			opacity: 0.85;
+			transform: scale(0.82);
+		}
+		100% {
+			opacity: 0;
+			transform: scale(1.4);
+		}
+	}
+
+	.card.is-revealed .badge-in {
+		opacity: 1;
+		transform: none;
+	}
+
+	.card.is-past .badge-in,
+	.card.is-future .badge-in {
+		transition-delay: 0ms;
+		transition-duration: 180ms;
+	}
+
+	/* characters walk in from the side of the card they stand on */
+	.tee-in {
+		opacity: 0;
+		transition:
+			opacity 500ms var(--ease-expo),
+			transform 820ms var(--ease-expo);
+		transition-delay: var(--d, 0ms);
+	}
+
+	.tee-in-left {
+		transform: translate3d(-45%, 6%, 0) rotate(-14deg);
+	}
+
+	.tee-in-right {
+		transform: translate3d(45%, 6%, 0) rotate(14deg);
+	}
+
+	.card.is-revealed .tee-in {
+		opacity: 1;
+		transform: translate3d(0, 0, 0) rotate(0deg);
+	}
+
+	.card.is-past .tee-in,
+	.card.is-future .tee-in {
+		transition-delay: 0ms;
+		transition-duration: 240ms;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.card,
+		.card-bg,
+		.stagger,
+		.tee-in,
+		.card-format {
+			transition-duration: 1ms;
+			transition-delay: 0ms;
+		}
+
+		.card.is-current .card-sheen,
+		.card.is-current .badge-in::after,
+		.card.is-revealed .card-format::after {
+			animation: none;
+		}
 	}
 
 	.card-format {
-		transition: box-shadow 1s ease-in-out;
-		box-shadow:
-			inset 0 0 1em 0.25em #00000044,
-			0 0.05em 0em #ffffff88;
-	}
-
-	.card-format.card-active {
-		box-shadow:
-			inset 0 0 1em 0.25em #00000044,
-			0 0.05em 0.2em #ffffff88;
+		/* one static shadow: a transition here repaints a 500px blur every
+		   frame, which is what made the deck feel heavy */
+		box-shadow: 0 1.2rem 2.6rem -1.2rem rgb(0 0 0 / 0.9);
 	}
 </style>

@@ -8,23 +8,33 @@
 	"card_chart_top_maps": "Dina 5 mest spelade banor {year}",
 	"card_chart_types": "Din kartaktivitet {year}",
 	"card_chart_slowest_finishes": "Dina långsammaste klaranden {year}",
+	"card_comeback_verse_1": "Du klarade inte en enda karta på",
+	"card_comeback_verse_2": "innan du var tillbaka den {date}",
+	"card_comeback_verse_3": "första karta: <span class=\"font-semibold text-orange-400\">{map}</span>",
 	"card_distinct_teammates_verse_1": "I år har du spelat ihop med",
 	"card_distinct_teammates_verse_2": "{count} olika Tee",
 	"card_distinct_teammates_verse_3": "Ett riktigt kraftfullt gäng!",
 	"card_finishes_verse_1": "Du har varit på eld i år och korsat mållinjen totalt",
 	"card_finishes_verse_2": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "Av dessa hände <span class=\"text-orange-400\">{count} gånger</span>",
 				"plural=one": "Av dessa hände <span class=\"text-orange-400\">{count} gång</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_finishes_verse_2_period": [
 		{
-			"declarations": ["input period"],
+			"declarations": [
+				"input period"
+			],
 			"match": {
 				"period=afternoon": "på eftermiddagen",
 				"period=dawn": "före gryningen",
@@ -33,7 +43,9 @@
 				"period=morning": "på morgonen",
 				"period=night": "på natten"
 			},
-			"selectors": ["period"]
+			"selectors": [
+				"period"
+			]
 		}
 	],
 	"card_finishes_verse_3": "Har denna tidstpunkt speciell betydelse för dig?",
@@ -46,36 +58,53 @@
 	"card_map_type_verse_1": "Din mest spelade karttyp är",
 	"card_map_type_verse_2": [
 		{
-			"declarations": ["input count", "input type", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"input type",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "I år har du korsat mållinjen på {type}-kartor <span class=\"font-semibold text-orange-400\">{count} gånger</span>",
 				"plural=one": "I år har du korsat mållinjen på {type}-kartor <span class=\"font-semibold text-orange-400\">{count} gång</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_map_type_verse_fun": "Du verkar ha upptäckt det sanna sättet att spela DDNet",
 	"card_map_verse_1": "Din mest spelade karta är",
 	"card_map_verse_2": [
 		{
-			"declarations": ["input finishes", "local plural = finishes: plural"],
+			"declarations": [
+				"input finishes",
+				"local plural = finishes: plural"
+			],
 			"match": {
 				"plural=*": "Du korsade dess mållinje <span class=\"font-semibold text-orange-400\">{finishes} gånger</span>. Du måste ha en svag punkt för denna karta!",
 				"plural=one": "Du korsade dess mållinje <span class=\"font-semibold text-orange-400\">{finishes} gång</span>. Du måste ha en svag punkt för denna karta!"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_monthly_verse_1": "Din mest aktiva månad är",
 	"card_monthly_verse_2": "Du har spenderat <span class=\"font-semibold text-orange-400\">{percent}</span> av din speltid denna månad",
 	"card_new_map_verse_1": [
 		{
-			"declarations": ["input completed", "input total", "local plural = total: plural"],
+			"declarations": [
+				"input completed",
+				"input total",
+				"local plural = total: plural"
+			],
 			"match": {
 				"plural=*": "Bland de <span class=\"text-orange-400\">{total} nya utmanande kartorna</span> som släpptes i år<br>klarade du av <span class=\"font-semibold text-orange-400\">{completed}</span> av dem",
 				"plural=one": "Bland den <span class=\"text-orange-400\">{total} nya utmanande kartan</span> som släpptes i år<br>klarade du av <span class=\"font-semibold text-orange-400\">{completed}</span> av den"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_new_map_verse_2": "Det betyder att du uppnådde en klarandegrad på",
@@ -107,6 +136,15 @@
 	"card_returning_voyage_verse_3": "Det var ett tag sedan ditt senaste äventyr",
 	"card_returning_voyage_verse_4": "Vi hoppas innerligt att se dig tillbaka i spelet för",
 	"card_returning_voyage_verse_5": "nya äventyr",
+	"card_ring_verse_1": "Ett helt år, samlat i en enda ring",
+	"card_ring_verse_2": "på <span class=\"font-semibold text-orange-400\">{days}</span> av {total} dagar korsade du en mållinje",
+	"card_ring_verse_3": "längsta obrutna serie: <span class=\"font-semibold text-orange-400\">{streak} dagar</span>",
+	"card_pb_verse_1": "Du sänkte dina egna rekord",
+	"card_pb_verse_2": "på {maps} kartor du redan klarat",
+	"card_pb_verse_3": "och {maps} kartor du klarade för första gången",
+	"card_session_verse_1": "Ditt längsta pass utan en riktig paus",
+	"card_session_verse_2": "{date}",
+	"card_session_verse_3": "med {maps} olika kartor",
 	"card_runtime_verse_1": "All din racetid i år summerade till",
 	"card_runtime_verse_extra": "Enligt <span class=\"font-semibold text-orange-400\">ddstats.tw</span> har du dessutom varit online i {duration} i år",
 	"card_runtime_verse_weird": "Ditt namn dyker på något sätt upp mindre än dina racerekord. Kanske bytte du namn i år?",
@@ -123,6 +161,8 @@
 	"card_speed_demon_verse_2": "efter dess release",
 	"card_speed_demon_verse_3a": "Som en hastighetsdemon, som bara lämnar ett sudd efter sig",
 	"card_speed_demon_verse_3b": "Inga kartreleaser kan undkomma din obevekliga jakt",
+	"card_share_verse_1": "<span class=\"font-semibold text-orange-400\">{percent}%</span> av dina mål var team race",
+	"card_share_verse_2": "de övriga {solo} var team 0",
 	"card_speedrunner_verse_1": "Den {date} klarade du en serie på",
 	"card_speedrunner_verse_2": "<span class=\"font-semibold text-orange-400\">inom en timme</span>.<br>Dessa är kartorna du klarade:",
 	"card_stack_verse_1": "Du och {count} andra Tees bildade en stack på",
@@ -136,23 +176,33 @@
 	"card_team_verse_1": "Varje lagrace behöver en pålitlig lagkamrat!",
 	"card_team_verse_2": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "är din bästa kompis.<br>Ni klarade tillsammans <span class=\"font-semibold text-orange-400\">{count} gånger</span>",
 				"plural=one": "är din bästa kompis.<br>Ni klarade tillsammans <span class=\"font-semibold text-orange-400\">{count} gång</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_team_verse_3": "Dessutom,",
 	"card_team_verse_4": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "är din näst mest samarbetade spelare. Ni klarade tillsammans <span class=\"font-semibold text-orange-400\">{count} gånger</span>",
 				"plural=one": "är din näst mest samarbetade spelare. Ni klarade tillsammans <span class=\"font-semibold text-orange-400\">{count} gång</span>"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"format_dhms": "",
@@ -200,6 +250,7 @@
 	"title_level_designer": "BananDesigner",
 	"title_live_and_learn": "Lev och Lär",
 	"title_lone_wolf": "Ensam Varg",
+	"title_long_haul": "Vart Tog Tiden Vägen",
 	"title_map_explorer": "Kartupptäckare",
 	"title_map_master": "Kartmästare",
 	"title_monthly": "Kalenderkrossare",
@@ -230,6 +281,9 @@
 	"title_unnamed_hero": "Namnlös Hjälte",
 	"title_unblockable": "Oblockerbar",
 	"title_unstoppable_duo": "Ohejdbar Duo",
+	"title_unhealthy": "Ohälsosamt Länge",
+	"title_insomnia": "Sömnlösa Nätter",
+	"title_year_round": "Året Runt",
 	"title_present_unwrapper": "Presentöppnare",
 	"title_running_man": "Löpare",
 	"title_praise_the_sun": "Prisa Solen",
@@ -238,24 +292,49 @@
 	"title_to_the_moon": "Till Månen",
 	"title_floor_is_lava": "Golvet är Lava",
 	"title_veteran": "{years}-årig Veteran",
+	"unit_days": [
+		{
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
+			"match": {
+				"plural=*": "{count} dagar",
+				"plural=one": "{count} dag"
+			},
+			"selectors": [
+				"plural"
+			]
+		}
+	],
 	"unit_maps": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} kartor",
 				"plural=one": "{count} karta"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"unit_times": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} gånger",
 				"plural=one": "{count} gång"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"unit_years": "{count} år"

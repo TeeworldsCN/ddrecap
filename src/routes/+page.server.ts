@@ -6,7 +6,6 @@ export const load = async ({ url, parent }) => {
 	let year = parseInt(url.searchParams.get('y') || CURRENT_YEAR.toString());
 	let name = decodeAsciiURIComponent(url.searchParams.get('n') || '');
 	let tz = url.searchParams.get('t') || 'utc+0';
-	let databaseTime = 0;
 
 	let code = url.searchParams.get('code');
 
@@ -19,7 +18,7 @@ export const load = async ({ url, parent }) => {
 	}
 
 	if (!name) {
-		return { databaseTime, year, ...(await parent()) };
+		return { year, ...(await parent()) };
 	}
 
 	let player;
@@ -30,11 +29,10 @@ export const load = async ({ url, parent }) => {
 		const r = await fetch(`${DDQUERY_URL}/points?name=${encodeURIComponent(name)}`);
 		if (r.status === 404) {
 			const error = `404 - ${name} NO RECORDS`;
-			return { databaseTime, year, error, tz, ...(await parent()) };
+			return { year, error, tz, ...(await parent()) };
 		}
 		if (!r.ok) throw new Error(`ddquery: HTTP ${r.status}`);
-		const info = (await r.json()) as { name: string; points: number; snapshot: number };
-		databaseTime = info.snapshot;
+		const info = (await r.json()) as { name: string; points: number };
 		player = {
 			name: info.name,
 			points: info.points
@@ -42,8 +40,8 @@ export const load = async ({ url, parent }) => {
 	} catch (e) {
 		console.error(e);
 		const error = `500 - UNKNOWN ERROR`;
-		return { databaseTime, year, error, tz, ...(await parent()) };
+		return { year, error, tz, ...(await parent()) };
 	}
 
-	return { databaseTime, year, name, player, tz, ...(await parent()) };
+	return { year, name, player, tz, ...(await parent()) };
 };
