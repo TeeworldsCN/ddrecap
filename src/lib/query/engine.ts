@@ -49,6 +49,10 @@ export type YearlyData = {
 	fw: [number, number, string];
 	/** biggest improvement [map, time, delta, timestamp, prevtimestamp] */
 	bi: [string, number, number, number, number];
+	/** longest absence that ended this year [days, left, returned, map] */
+	gap: [number, number, number, string];
+	/** one finish count per day of the local year, 0-based */
+	day: number[];
 	/** [graph] point chart */
 	graph_p: number[];
 	/** [graph] type charts */
@@ -81,7 +85,11 @@ export const query = async (
 	// One NDJSON stream per player from ddquery: a `_player` header with the row
 	// counts, then {"r":[map,time,ts,server]} and {"t":[team,name,map,time,ts]}
 	// rows. Rows are inserted as they arrive, so nothing is buffered.
-	const res = await fetch(`${DDQUERY_URL}/player?name=${encodeURIComponent(name)}`);
+	// `r=2` is a data-shape revision, not a random bust: revision 1 shipped
+	// without any team rows (an unbound `?2` in ddquery killed the join), and the
+	// CDN holds a /player response for a day, so old dumps would keep arriving
+	// for players who asked before the fix. Bump this if the row format changes.
+	const res = await fetch(`${DDQUERY_URL}/player?name=${encodeURIComponent(name)}&r=2`);
 	if (!res.ok || !res.body) throw new Error(`player dump: HTTP ${res.status}`);
 
 	const mapLookup: Record<string, MapList[0]> = {};
@@ -190,7 +198,7 @@ export const query = async (
 	progress(50);
 
 	let queryCount = 0;
-	const totalQuery = 25;
+	const totalQuery = 27;
 
 	const one = (sql: string, args: BindParams = []) => {
 		const stmt = db.prepare(sql, args);
@@ -581,6 +589,34 @@ FROM race JOIN YearMapTimes ON race.Map = YearMapTimes.Map AND race.Timestamp < 
 		[yearStart, yearEnd]
 	) as [string, number, number, number, number];
 
+	/** Longest absence that ended inside the year */
+	const gap = one(
+		`
+WITH g AS (
+	SELECT Timestamp, Map, Timestamp - lag(Timestamp) OVER (ORDER BY Timestamp) AS Gap
+	FROM race
+)
+SELECT Gap, Timestamp - Gap, Timestamp, Map FROM g
+WHERE Gap IS NOT NULL AND Timestamp >= ? AND Timestamp <= ?
+ORDER BY Gap DESC LIMIT 1;`,
+		[yearStart, yearEnd]
+	) as [number, number, number, string];
+
+	/** One bucket per day of the year, in the player's own zone */
+	const dayOfYear = all(
+		`
+SELECT CAST(strftime('%j', datetime(Timestamp, 'unixepoch', $offset)) AS INTEGER) - 1 AS D,
+       COUNT(*) AS Cnt
+FROM race WHERE Timestamp >= $yearStart AND Timestamp <= $yearEnd GROUP BY D;`,
+		{ $yearStart: yearStart, $yearEnd: yearEnd, $offset: offset }
+	) as [number, number][];
+
+	const daysInYear = DateTime.fromObject({ year, month: 12, day: 31 }, opt).ordinal;
+	const day = new Array<number>(daysInYear).fill(0);
+	for (const [d, c] of dayOfYear) {
+		if (d >= 0 && d < daysInYear) day[d] = c;
+	}
+
 	const data: Partial<YearlyData> = {
 		ff,
 		tp,
@@ -604,6 +640,8 @@ FROM race JOIN YearMapTimes ON race.Map = YearMapTimes.Map AND race.Timestamp < 
 		sf,
 		fw,
 		bi,
+		gap,
+		day,
 		graph_fw,
 		graph_lf
 	};

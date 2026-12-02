@@ -976,6 +976,37 @@
 	{@const isArt = card.noBackdrop === true || card.format === 'share'}
 	<div class="flex h-full w-full items-center justify-center text-[0.8em]">
 		<div class="absolute inset-0 transition-opacity" class:opacity-0={!showContent}>
+			{#if card.ring}
+				<!-- the year as a ring: one tick per day, brighter where more was
+				     finished, so the gaps read before the text explains them -->
+				<svg
+					class="stagger absolute inset-0 h-full w-full"
+					style:--d="120ms"
+					viewBox="0 0 512 512"
+					aria-hidden="true"
+				>
+					<circle cx="256" cy="256" r="240" fill="rgba(6,9,14,0.62)" />
+					{#each card.ring as count, i}
+						<line
+							x1="256"
+							y1="22"
+							x2="256"
+							y2="50"
+							stroke-width="3"
+							stroke-linecap="round"
+							transform="rotate({(i * 360) / (card.ring.length || 1)} 256 256)"
+							stroke={count === 0
+								? '#ffffff'
+								: count < 3
+									? '#b99a00'
+									: count < 6
+										? '#fdd300'
+										: '#fff6c0'}
+							opacity={count > 0 ? 1 : 0.09}
+						/>
+					{/each}
+				</svg>
+			{/if}
 			{#if card.chart}
 				<div class="stagger absolute inset-[5%]" style:--d="140ms">
 					<canvas

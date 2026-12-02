@@ -8,6 +8,10 @@
 	"card_chart_top_maps": "你的 {year} 年最常完成的 5 张地图",
 	"card_chart_types": "你的 {year} 年地图活动",
 	"card_chart_slowest_finishes": "你的 {year} 年最慢通关记录",
+	"card_comeback_verse_1": "这一年里有一段安静的日子，你离开了",
+	"card_comeback_verse_2": "你回来的那天是 {date}",
+	"card_comeback_verse_3": "回来后的第一张图是 <span class=\"font-semibold text-orange-400\">{map}</span>",
+	"card_comeback_verse_4": "不管离开多久，门一直开着",
 	"card_distinct_teammates_verse_1": "今年，你与",
 	"card_distinct_teammates_verse_2": "{count} 位不同的 Tee",
 	"card_distinct_teammates_verse_3": "组成了团队！真是个强大的团队！",
@@ -71,6 +75,9 @@
 	"card_returning_voyage_verse_3": "难不成你是某位功成身退的游戏高手？<br>又或是因为生活琐事，无法自由地驰骋于关卡之间？<br>不管怎样，无论是游戏里还是游戏外，瓶颈期就像黎明前的黑暗，熬过了就能迎来曙光",
 	"card_returning_voyage_verse_4": "希望你知道，此时此刻绝非终点，而是另一个",
 	"card_returning_voyage_verse_5": "全新的起点",
+	"card_ring_verse_1": "这一圈刻度，每一天一格",
+	"card_ring_verse_2": "这一年 {total} 天里，你有 <span class=\"font-semibold text-orange-400\">{days}</span> 天越过了终点线",
+	"card_ring_verse_3": "最长的一次，你连续 <span class=\"font-semibold text-orange-400\">{streak} 天</span>没有断过",
 	"card_runtime_verse_1": "今年你所有过图加起来，一共花了",
 	"card_runtime_verse_extra": "另外，据<span class=\"font-semibold text-orange-400\">ddstats.tw</span>统计，你今年总共在线了{duration}",
 	"card_runtime_verse_weird": "但不知为何，你的名字出现的时间比你的过图时间还少。或许今年你申请过改名了？",
@@ -183,6 +190,7 @@
 	"title_grandma_visitor": "常回家看看",
 	"title_to_the_moon": "飞向月球",
 	"title_floor_is_lava": "地板是岩浆",
+	"title_year_round": "四季常客",
 	"title_veteran": [
 		{
 			"declarations": ["input years"],
@@ -194,6 +202,16 @@
 			"selectors": ["years"]
 		}
 	],
+"unit_days": [
+	{
+		"declarations": ["input count", "local plural = count: plural"],
+		"match": {
+			"plural=*": "{count} 天",
+			"plural=one": "{count} 天"
+		},
+		"selectors": ["plural"]
+	}
+],
 	"unit_maps": "{count} 张地图",
 	"unit_times": "{count} 次",
 	"unit_years": "{count} 年"

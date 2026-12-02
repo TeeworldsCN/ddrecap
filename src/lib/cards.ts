@@ -81,6 +81,8 @@ export interface CardData {
 		var: number;
 	}[];
 	noBackdrop?: boolean;
+	/** one entry per day of the year: drawn as a ring of ticks */
+	ring?: number[];
 	chart?: ChartConfiguration;
 }
 
@@ -820,6 +822,56 @@ const generateCardsInternal = async (
 				}
 			],
 			...bg
+		});
+	}
+
+	// 一年的环形日历：每天一根刻度，先让缺口自己说话
+	if (d.day && d.day.length > 0 && d.tr) {
+		const day = d.day;
+		const played = day.filter((c) => c > 0).length;
+
+		let streak = 0;
+		let run = 0;
+		for (const c of day) {
+			run = c > 0 ? run + 1 : 0;
+			if (run > streak) streak = run;
+		}
+
+		const titles: { bg: string; color: string; text: string }[] = [];
+		if (played / day.length >= 0.4) {
+			titles.push({ bg: '#2a9d8f', color: '#000', text: m.title_year_round() });
+		}
+
+		allTitles.push(...titles);
+		cards.push({
+			titles,
+			ring: day,
+			l: 19,
+			r: 19,
+			content: [
+				{ type: 't', text: m.card_ring_verse_1() },
+				{ type: 't', text: m.card_ring_verse_2({ days: played, total: day.length }) },
+				{ type: 't', text: m.card_ring_verse_3({ streak }) }
+			],
+			background: '/assets/yearly/sp.png',
+			mapper: mapFormat('Starlit Peaks')
+		});
+	}
+
+	// 今年最长的一次离开，以及回来的那一步
+	if (d.gap && d.tr && d.gap[0] >= 14 * 86400) {
+		const days = Math.round(d.gap[0] / 86400);
+
+		cards.push({
+			content: [
+				{ type: 't', text: m.card_comeback_verse_1() },
+				{ type: 'b', text: m.unit_days({ count: days }), bg: '#fdd300', color: '#000', rotation: -3 },
+				{ type: 't', text: m.card_comeback_verse_2({ date: date(new Date(d.gap[2] * 1000), tz, locale) }) },
+				{ type: 't', text: m.card_comeback_verse_3({ map: escapeHTML(d.gap[3]) }) },
+				{ type: 't', text: m.card_comeback_verse_4() }
+			],
+			background: bgMap(d.gap[3]),
+			mapper: mapFormat(d.gap[3])
 		});
 	}
 

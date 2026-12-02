@@ -9,6 +9,10 @@
 	"card_chart_top_maps": "Your {year} Top 5 Most Finished Maps",
 	"card_chart_types": "Your {year} Map Activity",
 	"card_chart_slowest_finishes": "Your {year} Slowest Finishes",
+	"card_comeback_verse_1": "This year had a silence in it. You were gone for",
+	"card_comeback_verse_2": "You came back on {date}",
+	"card_comeback_verse_3": "and the first map you finished was <span class=\"font-semibold text-orange-400\">{map}</span>",
+	"card_comeback_verse_4": "Some doors stay open, no matter how long you have been away",
 	"card_distinct_teammates_verse_1": "This year, you've teamed up with",
 	"card_distinct_teammates_verse_2": "{count} different Tees",
 	"card_distinct_teammates_verse_3": "A truly powerful squad!",
@@ -111,6 +115,9 @@
 	"card_returning_voyage_verse_4": "We sincerely hope to see you back in the game for",
 	"card_returning_voyage_verse_5": "new adventures",
 	"card_returning_voyage_verse_6": "",
+	"card_ring_verse_1": "Every tick on this ring is one day of your year",
+	"card_ring_verse_2": "You crossed a finish line on <span class=\"font-semibold text-orange-400\">{days}</span> of {total} days",
+	"card_ring_verse_3": "and your longest unbroken run was <span class=\"font-semibold text-orange-400\">{streak} days</span> in a row",
 	"card_runtime_verse_1": "All your race time this year totaled to",
 	"card_runtime_verse_2": "",
 	"card_runtime_verse_extra": "Also, according to <span class=\"font-semibold text-orange-400\">ddstats.tw</span>, you have been online for {duration} this year",
@@ -236,6 +243,7 @@
 	"title_unblockable": "Unblockable",
 	"title_unstoppable_duo": "Unstoppable Duo",
 	"title_veteran": "{years}-Year Veteran",
+	"title_year_round": "Year-Round",
 	"title_present_unwrapper": "Present Unwrapper",
 	"title_running_man": "Running Man",
 	"title_praise_the_sun": "Praise the Sun",
@@ -243,6 +251,16 @@
 	"title_grandma_visitor": "Grandma Visitor",
 	"title_to_the_moon": "To the Moon",
 	"title_floor_is_lava": "Floor is Lava",
+"unit_days": [
+	{
+		"declarations": ["input count", "local plural = count: plural"],
+		"match": {
+			"plural=*": "{count} days",
+			"plural=one": "{count} day"
+		},
+		"selectors": ["plural"]
+	}
+],
 	"unit_maps": [
 		{
 			"declarations": ["input count", "local plural = count: plural"],
