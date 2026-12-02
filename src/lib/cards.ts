@@ -925,8 +925,8 @@ const generateCardsInternal = async (
 				{ type: 't', text: m.card_session_verse_2({ date: date(new Date(start * 1000), tz, locale) }) },
 				{ type: 't', text: m.card_session_verse_3({ maps }) }
 			],
-			background: '/assets/yearly/chill-wood.png',
-			mapper: mapFormat('Chill Wood')
+			background: '/assets/yearly/abyss.png',
+			mapper: mapFormat('Abyss')
 		});
 	}
 
