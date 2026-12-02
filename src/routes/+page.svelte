@@ -638,6 +638,9 @@
 		}
 	};
 
+	// the recap title with the year split out, whatever order the locale puts them in
+	const recapTitleParts = $derived(m.page_ddnet_recap({ year: data.year }).split(String(data.year)));
+
 	// Mobile firefox have layout issues when absolute is layouted before an element is layouted.
 	// This is a hack to force layouting the element and then add the class to make it absolute.
 	let hackTimeout: NodeJS.Timeout | null = null;
@@ -730,67 +733,70 @@
 </svelte:head>
 
 {#snippet cardSnippet(id: number, card: CardData, format: CardFormat)}
+	{@const isArt = card.noBackdrop === true || card.format === 'share'}
 	<div
 		id="card-{id}"
 		use:resizeListener={{ active: id == 0 }}
-		class="card relative mx-auto my-8 aspect-square max-w-full max-h-[75svh] transition-[scale] select-none sm:max-w-sm sm:max-h-sm"
+		class="card relative mx-auto my-6 aspect-square w-[min(88vw,75svh)] shrink-0 transition-[opacity,scale] duration-700 select-none ease-[cubic-bezier(0.22,1,0.36,1)] sm:w-[min(23rem,72svh)]"
 		style:font-size="{fontSize}px"
 		class:odd:motion-translate-x-in-[30%]={id == currentCard}
 		class:odd:motion-translate-x-out-[30%]={id != currentCard}
-		class:odd:motion-rotate-in-[12deg]={id == currentCard}
-		class:odd:motion-rotate-out-[12deg]={id != currentCard}
 		class:even:motion-translate-x-in-[-30%]={id == currentCard}
 		class:even:motion-translate-x-out-[-30%]={id != currentCard}
-		class:even:motion-rotate-in-[-12deg]={id == currentCard}
-		class:even:motion-rotate-out-[-12deg]={id != currentCard}
-		class:motion-blur-in-md={id == currentCard}
-		class:motion-blur-out-md={id != currentCard}
-		class:motion-opacity-in-50={id == currentCard}
-		class:motion-opacity-out-50={id != currentCard}
 		class:z-10={id == currentCard}
+		class:opacity-[0.06]={id != currentCard}
 	>
 		{#if card.mapper}
 			<div
-				class="motion-duration-250 absolute mt-[-10%] duration-300 ease-out flex h-[10%] w-[75%] flex-col items-center justify-center overflow-hidden rounded-t-[1em] bg-linear-to-r from-cyan-500 to-blue-500 text-white text-[0.5em] ml-(--n) transition-transform"
-				class:translate-y-[50%]={showContent || id != currentCard}
-				class:translate-y-[120%]={id != currentCard}
-				class:delay-500={showContent || id != currentCard}
-				class:rotate-(--r)={showContent || id != currentCard}
-				class:rotate-0={id != currentCard}
-				style="--n: {5 + ((id * 7.25) % 15)}%; --r: {-2 + ((0.0235 + id * 5.32481238) % 1) * 4}deg"
+				class="eyebrow absolute -top-[6%] left-[4%] right-[4%] flex items-center gap-[0.4em] text-[0.34em] text-white/45 transition-all duration-500 ease-out"
+				class:translate-y-[80%]={showContent || id != currentCard}
+				class:opacity-0={!showContent || id != currentCard}
 			>
-				<div
-					class="px-[4%] transition-[height,margin] duration-300 ease-out text-center flex flex-wrap items-center justify-center"
-					class:h-[1.5em]={showContent}
-					class:mb-[1.5em]={showContent}
-					class:h-[4em]={!showContent}
-					class:delay-500={showContent || id != currentCard}
-				>
-					<div>
-						{@html card.mapper}
-					</div>
-				</div>
+				<span class="h-[0.45em] w-[0.45em] shrink-0 rounded-full bg-gold shadow-[0_0_0.5em_#fdd30099]"></span>
+				<span class="truncate">{@html card.mapper}</span>
 			</div>
 		{/if}
 		<div
-			class="card-format absolute h-full w-full bg-cover bg-center overflow-hidden rounded-[1em] bg-white shadow-2xl shadow-black border-[0.05em] border-white/40"
+			class="card-format absolute inset-0 overflow-hidden rounded-[1.15em] bg-ink-2"
 			class:card-active={showContent && id == currentCard}
-			style:border={card.border}
-			style="background-image: url({card.background});"
 		>
+			<!-- the map is the hero: keep it vivid, then lay a shelf of shadow
+			     under the copy so the words sit on something -->
+			<div
+				class="absolute inset-0 bg-cover bg-center"
+				style="background-image: url({card.background});"
+			></div>
+			{#if !isArt}
+				<div
+					class="absolute inset-0 bg-[radial-gradient(120%_80%_at_50%_8%,transparent_30%,rgba(4,7,12,0.5)_100%)]"
+				></div>
+				<div
+					class="absolute inset-0 bg-linear-to-t from-[#04070c]/88 from-5% via-[#04070c]/30 via-45% to-transparent"
+				></div>
+			{/if}
 			{@render format(id, card)}
 		</div>
 		{#if card.titles}
-			<div class="absolute right-[5%] bottom-[-5%] left-[5%] flex flex-row flex-wrap text-[0.55em]">
+			<div
+				class="absolute -bottom-[4.5%] left-[4%] right-[4%] z-10 flex flex-row flex-wrap justify-center gap-[1%] text-[0.5em]"
+			>
 				{#each card.titles as title, i}
 					<div
-						class="m-[1%] rounded-[1em] border-[0.1em] motion-delay-(--n) border-t-white/30 border-l-white/30 border-black/30 px-[4%] py-[1%] text-center font-semibold text-nowrap"
-						style="--n: {1 + i * 0.25}s; background-color: {title.bg};{title.color
-							? `color: ${title.color};`
-							: ''}"
+						class="flex items-center gap-[0.4em] rounded-[0.32em] bg-[#0b0f16]/88 px-[0.75em] py-[0.3em] text-center text-[0.55em] font-semibold tracking-wide whitespace-nowrap text-gold-soft shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)] ring-1 ring-gold/40 motion-delay-(--n)"
+						style="--n: {i * 0.12}s;"
 						class:motion-preset-shrink={showContent && id == currentCard}
 						class:opacity-0={!showContent || id != currentCard}
 					>
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							width="1em"
+							height="1em"
+							viewBox="0 0 24 24"
+							fill="currentColor"
+							class="shrink-0 opacity-80"
+							><path d="M12 2l2.4 6.2 6.6.5-5 4.3 1.5 6.5L12 16l-5.5 3.5L8 13 3 8.7l6.6-.5z"
+							/></svg
+						>
 						{title.text}
 					</div>
 				{/each}
@@ -800,13 +806,11 @@
 {/snippet}
 
 {#snippet regularFormat(id: number, card: CardData)}
+	{@const isArt = card.noBackdrop === true || card.format === 'share'}
 	<div
-		class="motion-delay-700 flex h-full w-full items-center justify-center text-[0.8em] transition-[backdrop-filter,box-shadow]"
+		class="motion-delay-700 flex h-full w-full items-center justify-center text-[0.8em]"
 		class:motion-opacity-in-0={id == currentCard}
 		class:motion-opacity-out-0={id != currentCard}
-		class:backdrop-blur-xs={showContent && !card.noBackdrop}
-		class:backdrop-brightness-75={showContent && !card.noBackdrop}
-		class:backdrop-saturate-50={showContent && !card.noBackdrop}
 	>
 		<div class="absolute inset-0 transition-opacity" class:opacity-0={!showContent}>
 			{#if card.chart}
@@ -832,7 +836,7 @@
 					{#each card.content.filter((t) => t.text) as item}
 						{#if item.type == 't'}
 							<div
-								class="rounded-[1em] border-[0.05em] border-zinc-500 bg-zinc-700/90 px-[4%] py-[1%] text-center text-[0.7em]"
+								class="w-fit max-w-full self-center rounded-[0.45em] bg-[#0b0f16]/74 px-[0.55em] py-[0.28em] text-center text-[0.6em] font-medium leading-[1.32] tracking-[-0.005em] text-balance text-[#eef1f6] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.14),0_0.25em_0.8em_-0.2em_rgba(0,0,0,0.8)]"
 								style="transform: rotate({item.rotation ?? 0}deg) translate({item.x ??
 									0}%);margin-top: {item.t ?? 0}%;margin-bottom: {item.b ?? 0}%;{item.max
 									? `
@@ -843,16 +847,10 @@
 							</div>
 						{:else if item.type == 'b'}
 							<div
-								class="rounded-[0.5em] text-center font-semibold"
+								class="num w-fit max-w-full self-center rounded-[0.3em] bg-gold px-[0.55em] py-[0.12em] text-center text-[0.78em] font-extrabold leading-[1.3] text-[#231a02] shadow-[0_0.14em_0_#a98a00,0_0.35em_0.7em_rgba(0,0,0,0.5)]"
 								class:text-nowrap={item.nr}
-								class:flex-nowrap={item.nr}
 								style="transform: rotate({item.rotation ?? 0}deg) translate({item.x ??
-									0}%);background-color: {item.bg};margin-top: {item.t ??
-									0}%;margin-bottom: {item.b ?? 0}%;{item.color
-									? `color: ${item.color};`
-									: ''};padding-left: {item.px ?? 4.5}%;padding-right: {item.px ??
-									4.5}%;padding-top: {item.py ?? 1.5}%;padding-bottom: {item.py ??
-									1.5}%;min-width: {item.minW ?? 1}%;"
+									0}%);margin-top: {item.t ?? 0}%;margin-bottom: {item.b ?? 0}%;"
 							>
 								{@html item.text}
 							</div>
@@ -930,17 +928,16 @@
 			class="absolute top-[2%] right-[2%] bottom-[2%] left-[2%] flex flex-col items-center justify-center gap-[2%]"
 		>
 			<div
-				class="absolute top-0 right-0 bottom-[35%] left-0 flex flex-col grow items-center rounded-[1em] border-[0.1em] border-white/20 overflow-hidden"
-				style:box-shadow={'inset 0 0 4em 0.25em #00000088;'}
+				class="absolute inset-x-0 top-0 bottom-[35%] flex flex-col items-center overflow-hidden rounded-[0.9em] bg-ink/60 ring-1 ring-inset ring-white/12"
 			>
-				<div
-					class="w-full font-semibold text-white bg-black/50 shadow-xl shadow-black/30 text-center p-[0.5%]"
-				>
-					{m.page_badges_for({ year: data.year, name: data.name! })}
+				<div class="w-full border-b border-white/10 px-[2%] py-[1.2%] text-center">
+					<span class="eyebrow text-white/70" style="font-size: 0.9em">
+						{m.page_badges_for({ year: data.year, name: data.name! })}
+					</span>
 				</div>
 
 				<div
-					class="flex grow w-full flex-row flex-wrap place-content-evenly content-evenly justify-evenly"
+					class="flex w-full grow flex-row flex-wrap place-content-evenly content-evenly justify-evenly gap-[1%] p-[2%]"
 					class:text-[0.9em]={titleCount < 10}
 					class:text-[0.8em]={titleCount >= 10 && titleCount < 15}
 					class:text-[0.7em]={titleCount >= 15 && titleCount < 20}
@@ -948,11 +945,26 @@
 					class:text-[0.5em]={titleCount >= 30}
 				>
 					{#if totalCards?.titles}
-						{#each totalCards.titles as title}
+						{#each totalCards.titles as title, i}
+							{@const hue = ['#fdd300', '#60a5fa', '#ff7ab8', '#5ee6b0', '#ffb020'][i % 5]}
 							<span
-								class="rounded-[1em] border-[0.1em] border-t-white/30 border-l-white/30 bg-zinc-800/30 border-black/30 px-[2%] py-[0.25%] text-center font-semibold text-nowrap"
-								style="background-color: {title.bg};{title.color ? `color: ${title.color};` : ''}"
+								class="flex items-center gap-[0.45em] rounded-[0.32em] bg-[#0b0f16]/88 px-[0.65em] py-[0.24em] font-semibold whitespace-nowrap text-white"
+								style="box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 0 1px color-mix(in oklab, {hue} 45%, transparent), 0 0.3em 0.8em -0.3em rgba(0,0,0,0.8);"
 							>
+								<span
+									class="grid h-[1.15em] w-[1.15em] shrink-0 place-items-center rounded-full text-[0.62em] text-[#0b0f16]"
+									style="background: linear-gradient(180deg, color-mix(in oklab, {hue} 88%, white) 0%, {hue} 55%, color-mix(in oklab, {hue} 78%, black) 100%); box-shadow: 0 0 0.5em color-mix(in oklab, {hue} 60%, transparent);"
+								>
+									<svg
+										xmlns="http://www.w3.org/2000/svg"
+										viewBox="0 0 24 24"
+										fill="currentColor"
+										class="h-[0.72em] w-[0.72em]"
+										><path
+											d="M12 2l2.4 6.2 6.6.5-5 4.3 1.5 6.5L12 16l-5.5 3.5L8 13 3 8.7l6.6-.5z"
+										/></svg
+									>
+								</span>
 								{title.text}
 							</span>
 						{/each}
@@ -973,19 +985,19 @@
 				class:motion-opacity-in-0={id == currentCard}
 			>
 				<div
-					class="absolute top-0 left-0 h-full w-full rounded-[0.8em] bg-cover bg-center bg-[#77bdfa] overflow-hidden border-blue-800/10 border-[0.2em]"
+					class="absolute top-0 left-0 h-full w-full overflow-hidden rounded-[0.8em] bg-paper p-[6%] ring-1 ring-inset ring-black/10"
 				>
 					<div
 						style="background-image: url({shareableQRCode});"
-						class="w-full h-full bg-cover bg-center mix-blend-overlay"
+						class="h-full w-full bg-contain bg-center bg-no-repeat"
 					></div>
 				</div>
 				<div class="absolute bottom-0 w-full flex items-center justify-center">
 					<div
-						class="flex flex-row items-center justify-center rounded-[0.8em] border border-t-white/30 border-l-white/30 border-black/30 translate-y-[50%] px-[3%] py-[1%] text-center text-[0.65em] text-nowrap text-white gap-1 transition-colors"
-						class:bg-red-600={shareError}
-						class:bg-green-600={shareInfo}
-						class:bg-blue-600={!shareError && !shareInfo}
+						class="glass flex translate-y-[50%] flex-row items-center justify-center gap-1 rounded-full px-[3%] py-[1%] text-center text-[0.6em] whitespace-nowrap transition-colors"
+						class:text-red-300={shareError}
+						class:text-mint={shareInfo}
+						class:text-paper={!shareError && !shareInfo}
 					>
 						<svg
 							xmlns="http://www.w3.org/2000/svg"
@@ -1048,17 +1060,19 @@
 			{#if data.player && cardReady}
 				<div
 					in:slide={{ axis: 'y', duration: 700, delay: 700 }}
-					class="absolute top-0 left-0 z-20 max-w-[calc(100%-72px)] rounded-br-xl bg-blue-600 shadow-lg shadow-blue-800/60 px-4 py-2 font-semibold transition-transform duration-700 ease-in-out"
+					class="absolute top-0 left-0 z-20 max-w-[calc(100%-96px)] px-5 py-4 transition-transform duration-700 ease-in-out"
 					class:-translate-y-100={isShareCard}
 				>
-					{m.page_ddnet_recap_for({ year: data.year, player: data.player.name })}
+					<div class="eyebrow text-white/45" style="font-size: 0.68rem">
+						{m.page_ddnet_recap_for({ year: data.year, player: data.player.name })}
+					</div>
 				</div>
 
 				<div class="absolute right-0 bottom-0 left-0 z-20 flex flex-row">
 					<a
 						data-sveltekit-replacestate
 						href="/"
-						class="-motion-translate-x-in-100 motion-duration-500 motion-delay-100 rounded-tr-xl backdrop-blur-xs flex items-center justify-center bg-black/80 pl-2 pr-4 py-1.5 text-sm text-white hover:bg-zinc-900 gap-1"
+						class="glass m-3 flex items-center justify-center gap-1.5 rounded-full py-2 pl-3 pr-4 text-xs font-medium text-white/80 transition-colors duration-200 hover:text-paper"
 					>
 						<svg
 							xmlns="http://www.w3.org/2000/svg"
@@ -1080,204 +1094,174 @@
 
 			{#if currentCard == 0 && !startAnimation}
 				<div
-					class="absolute right-0 bottom-[8%] left-0 z-20 flex items-center justify-center text-[7svw] sm:text-[4svh]"
+					class="pointer-events-none absolute right-0 bottom-[7%] left-0 z-20 flex items-center justify-center"
 					out:fade
 					in:fade
 				>
-					<div class="motion-preset-oscillate text-[0.7em]">
+					<div class="motion-preset-oscillate eyebrow text-white/35" style="font-size: 0.7rem">
 						{uaIsMobile() ? m.page_continue_mobile() : m.page_continue()}
 					</div>
 				</div>
 			{/if}
 		</div>
 		{#if !totalCards || !cardReady || error}
-			<div
-				class="absolute z-50 flex h-full w-full items-center justify-center bg-zinc-800 px-2"
-				out:fade
-				in:fade
+	<div
+		class="absolute inset-0 z-50 flex flex-col bg-ink px-6 pt-6 pb-8 text-paper"
+		out:fade
+		in:fade
+	>
+		<div
+			class="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_70%_at_50%_-10%,#12233d_0%,transparent_55%)]"
+		></div>
+		<div class="flex items-baseline justify-between pr-28">
+			<span class="eyebrow" style="font-size: 0.68rem" class:text-gold={!error}
+				>{m.page_happy_new_year()}</span
 			>
-				<div
-					class="relative w-100 overflow-hidden rounded-[0.8em] border border-zinc-600 bg-zinc-700 shadow-md transition-all duration-500"
+		</div>
+
+		<div class="flex flex-1 flex-col justify-center">
+			<div class="mx-auto w-full max-w-sm">
+				<h1
+					class="text-[clamp(2.5rem,12.5vw,3.5rem)] font-semibold leading-[0.9] tracking-[-0.045em]"
 				>
-					<div
-						class="relative flex h-32 items-center justify-center overflow-hidden rounded-t-lg z-10 shadow-lg shadow-[#154482]"
-						style="background: linear-gradient(180deg, #0f233d 0%, #132e52 25%, #143561 50%, #163f75 75%, #154482 100%);"
-					>
-						<!-- Animated shine effect -->
-						<div
-							class="motion-opacity-loop-30 motion-duration-5000 w-full h-full absolute"
-							style="background: linear-gradient(to bottom, transparent, #3175ce99, transparent);"
-						></div>
-						{#if error}
-							<div
-								class="motion-preset-shake rounded-3xl bg-red-700/40 px-8 py-4 text-xl font-bold text-white backdrop-blur-xs"
-							>
-								UNKNOWN_ERROR
-							</div>
-						{:else}
-							<div class="relative z-10">
-								<div class="rounded-2xl px-8 py-4 text-center">
-									<div
-										class="w-full flex items-center justify-center text-xl font-extrabold text-nowrap mb-1 text-amber-300 relative"
-									>
-										<div class="absolute glow-text">
-											{m.page_happy_new_year()}
-										</div>
-										{m.page_happy_new_year()}
-									</div>
-									<div
-										class="text-xl font-bold tracking-wide text-white text-shadow-lg text-shadow-black/30"
-									>
-										{m.page_ddnet_recap({ year: data.year })}
-									</div>
-									<div class="text-sm mt-2 font-normal text-shadow-lg text-shadow-black/30">
-										{m.page_powered_by()}
-										<a
-											class="hover:brightness-125 transition-all font-medium text-orange-400"
-											href="https://teeworlds.cn">teeworlds.cn</a
-										>
-									</div>
-								</div>
-							</div>
-						{/if}
+					{recapTitleParts[0]}{#if recapTitleParts.length > 1}<span
+							class="num font-extrabold text-gold [text-shadow:0_0.06em_0_#a98a00,0_0_0.5em_#fdd30044]"
+							>{data.year}</span
+						>{recapTitleParts.slice(1).join(String(data.year))}{/if}
+				</h1>
+				<div class="mt-5 mb-1 h-px w-full bg-white/12"></div>
+
+				{#if error}
+					<div class="mt-8">
+						<p class="num text-sm text-hotpink">{data.error ?? 'UNKNOWN_ERROR'}</p>
+						<button
+							class="mt-5 w-full cursor-pointer rounded-full bg-paper px-5 py-3 font-semibold text-ink transition-transform duration-200 ease-out hover:scale-[1.01] active:scale-[0.99]"
+							onclick={() => goto(``)}
+						>
+							{m.page_go_back()}
+						</button>
 					</div>
-					<div class="h-55 flex items-center px-8 py-4">
-						<div class="w-full">
-							{#if error}
-								<div class="flex w-full flex-col items-center justify-center gap-4">
-									<div class="flex flex-col">
-										<button
-											class="motion-translate-x-in-[-200%] motion-duration-1000 motion-delay-200 rounded bg-blue-500 px-4 py-2 text-nowrap text-white hover:bg-blue-600"
-											onclick={() => goto(``)}
-										>
-											{m.page_go_back()}
-										</button>
-									</div>
-								</div>
-							{:else if data.player}
-								{#if loadingProgress >= 0}
-									<div
-										class="flex flex-col items-center justify-center gap-2 w-full"
-										out:fade
-										in:fade
-									>
-										<p class="font-bold">
-											{m.page_ddnet_recap_for({ year: data.year, player: data.name })}
-										</p>
-										<div class="flex items-center justify-center gap-2">
-											<span>{m.page_loading()}</span>
-											<span class="w-14 text-center">{Math.round(loadingProgress * 100)}%</span>
-										</div>
-										<div
-											class="h-5 w-full overflow-hidden rounded border border-sky-700 bg-sky-900"
-										>
-											<div
-												class="h-full rounded bg-sky-600 transition-all duration-300 ease-out shadow-lg shadow-sky-500/50"
-												style="width: {loadingProgress *
-													100}%; box-shadow: 0 0 10px rgba(14, 165, 233, 0.5), 0 0 20px rgba(14, 165, 233, 0.3), 0 0 30px rgba(14, 165, 233, 0.2);"
-											></div>
-										</div>
-									</div>
-								{:else}
-									{#key data.player.name}
-										<div out:fade>
-											<div
-												class="motion-translate-x-in-[-200%] motion-rotate-in-12 motion-duration-1000 motion-delay-100 flex items-center justify-center gap-8"
-											>
-												<TeeRender className="relative h-20 w-20" skin={profile.skin} />
-												<div class="font-semibold text-zinc-300">
-													<div>{data.player.name}</div>
-													<div class="font-normal">
-														{m.page_points_info({ points: `${data.player.points} pts` })}
-													</div>
-												</div>
-											</div>
-											<div class="flex flex-col">
-												<button
-													class="motion-translate-x-in-[-200%] motion-duration-1000 motion-delay-200 mt-2 rounded disabled:bg-blue-500 disabled:opacity-50 bg-blue-500 px-4 py-2 text-nowrap text-white hover:bg-blue-600 cursor-pointer"
-													onclick={startProcess}
-												>
-													{m.page_start_recap()}
-												</button>
-											</div>
-											<div class="h-8"></div>
-											<div class="absolute right-0 bottom-0 left-0 flex flex-row">
-												<a
-													data-sveltekit-replacestate
-													href="/"
-													class="motion-translate-x-in-[-200%] motion-duration-1000 motion-delay-300 rounded-tr bg-zinc-800 px-4 py-2 text-white hover:bg-zinc-900"
-												>
-													{m.page_change_name()}
-												</a>
-											</div>
-										</div>
-									{/key}
-								{/if}
-							{:else}
-								{#key 'entry'}
-									<div class="flex flex-col gap-2">
-										<p class="text-sm text-zinc-300">
-											{m.page_enter_player_name()}
-											{#if data.error}
-												<span class="motion-text-loop-red-400 text-red-500">
-													{data.error}
-												</span>
-											{/if}
-										</p>
-										<input
-											type="text"
-											class="w-full rounded border border-zinc-500 bg-zinc-600 px-3 py-2 text-sm font-normal shadow-md md:flex-1"
-											bind:value={gotoName}
-											autocomplete="off"
-											autocorrect="off"
-											autocapitalize="off"
-											spellcheck="false"
-											onkeydown={(ev) => {
-												if (ev.key == 'Enter') {
-													if (gotoName) goForName(gotoName);
-												}
-											}}
-										/>
-										<button
-											class="rounded bg-blue-500 px-4 py-2 text-white hover:bg-blue-600 disabled:bg-blue-500 disabled:opacity-50
-										cursor-pointer"
-											onclick={() => {
-												if (gotoName) goForName(gotoName);
-											}}
-										>
-											{m.page_go()}
-										</button>
-										<p class="text-sm">
-											{m.page_database_time({
-												date: browser
-													? datetime(
-															new Date(data.databaseTime * 1000),
-															data.tz ?? DateTime.local().zoneName,
-															getLocale()
-														)
-													: ''
-											})}
-										</p>
-									</div>
-								{/key}
-							{/if}
+				{:else if data.player}
+					<div class="mt-7 flex items-center gap-4">
+						<div
+							class="relative grid h-16 w-16 shrink-0 place-items-center rounded-[0.55em] bg-[#0b0f16]/85 p-1.5 ring-1 ring-gold/30 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_0.4em_1em_-0.4em_rgba(0,0,0,0.9)]"
+						>
+							<TeeRender className="h-full w-full" skin={profile.skin} />
+						</div>
+						<div class="min-w-0">
+							<div class="truncate text-2xl font-semibold tracking-[-0.03em]">
+								{data.player.name}
+							</div>
+							<div class="mt-0.5 text-sm font-semibold text-gold">
+								{m.page_points_info({ points: `${data.player.points} pts` })}
+							</div>
 						</div>
 					</div>
-				</div>
-			</div>
-		{/if}
 
-		{#if totalCards && cardReady && !error && !startAnimation}
+					{#if loadingProgress >= 0}
+						<div class="mt-9">
+							<div class="flex items-baseline justify-between">
+								<span class="eyebrow text-white/40" style="font-size: 0.62rem"
+									>{m.page_loading()}</span
+								>
+								<span class="num text-2xl leading-none"
+									>{Math.round(loadingProgress * 100)}<span class="text-base text-white/35"
+										>%</span
+									></span
+								>
+							</div>
+							<div class="mt-2.5 h-[3px] w-full overflow-hidden rounded-full bg-white/12">
+								<div
+									class="h-full rounded-full bg-gold transition-[width] duration-300 ease-out"
+									style="width: {loadingProgress * 100}%"
+								></div>
+							</div>
+						</div>
+					{:else}
+						<button
+							class="mt-9 w-full cursor-pointer rounded-[0.5em] bg-gold px-5 py-3.5 text-base font-bold text-[#231a02] shadow-[0_0.28em_0_#a98a00,0_0.9em_1.6em_-0.6em_rgba(253,211,0,0.55)] transition-all duration-150 ease-out hover:brightness-105 active:translate-y-[0.2em] active:shadow-[0_0.08em_0_#a98a00]"
+							onclick={startProcess}
+						>
+							{m.page_start_recap()}
+						</button>
+						<a
+							data-sveltekit-replacestate
+							href="/"
+							class="mt-4 block w-full text-center text-sm text-white/40 transition-colors duration-200 hover:text-paper"
+						>
+							{m.page_change_name()}
+						</a>
+					{/if}
+				{:else}
+					<div class="mt-7 flex flex-col gap-3">
+						<p class="text-sm text-white/45">
+							{m.page_enter_player_name()}
+							{#if data.error}
+								<span class="text-hotpink">{data.error}</span>
+							{/if}
+						</p>
+						<input
+							type="text"
+							class="hairline w-full rounded-full bg-white/5 px-5 py-3 text-base text-paper outline-none transition-colors duration-200 placeholder:text-white/25 focus:bg-white/10"
+							bind:value={gotoName}
+							placeholder={m.page_enter_player_name()}
+							autocomplete="off"
+							autocorrect="off"
+							autocapitalize="off"
+							spellcheck="false"
+							onkeydown={(ev) => {
+								if (ev.key == 'Enter') {
+									if (gotoName) goForName(gotoName);
+								}
+							}}
+						/>
+						<button
+							class="w-full cursor-pointer rounded-[0.5em] bg-gold px-5 py-3 font-bold text-[#231a02] shadow-[0_0.28em_0_#a98a00] transition-all duration-150 ease-out hover:brightness-105 active:translate-y-[0.2em] active:shadow-[0_0.08em_0_#a98a00]"
+							onclick={() => {
+								if (gotoName) goForName(gotoName);
+							}}
+						>
+							{m.page_go()}
+						</button>
+						<p class="num text-[11px] leading-relaxed text-white/25">
+							{m.page_database_time({
+								date: browser
+									? datetime(
+											new Date(data.databaseTime * 1000),
+											data.tz ?? DateTime.local().zoneName,
+											getLocale()
+										)
+									: ''
+							})}
+						</p>
+					</div>
+				{/if}
+			</div>
+		</div>
+
+		<div class="mx-auto w-full max-w-sm">
+			<p class="text-xs text-white/25">
+				{m.page_powered_by()}
+				<a class="text-white/50 transition-colors hover:text-lime" href="https://teeworlds.cn"
+					>teeworlds.cn</a
+				>
+			</p>
+		</div>
+	</div>
+{/if}
+
+{#if totalCards && cardReady && !error && !startAnimation}
 			<div
-				class="fixed right-0.5 top-1/2 transform -translate-y-1/2 z-30 flex flex-col items-center gap-2 w-3"
+				class="fixed right-2 top-1/2 z-30 flex w-1 -translate-y-1/2 flex-col items-center gap-1.5"
 			>
 				{#each totalCards.cards as _, i}
 					<div
 						aria-label="card {i + 1}"
-						style="--n: {i * 25}ms"
-						class="w-2 h-2 rounded-full transition-all duration-300 motion-opacity-in-0 border border-blue-100/50 motion-scale-in-0 motion-delay-(--n) shadow shadow-black/50
-					
-						{i === currentCard ? 'w-3 h-3 bg-linear-to-r from-blue-400 to-teal-400' : 'bg-white/10'}"
+						style="--n: {i * 20}ms"
+						class="w-[3px] rounded-full motion-opacity-in-0 motion-scale-in-0 motion-delay-(--n) transition-all duration-300 {i ===
+						currentCard
+							? 'h-5 bg-gold'
+							: 'h-2.5 bg-white/15'}"
 					></div>
 				{/each}
 			</div>
@@ -1287,7 +1271,7 @@
 			href={getLocale() == 'zh-CN'
 				? `https://ifdian.net/order/create?user_id=86452e60dba811ed862c5254001e7c00&remark=${encodeURIComponent(`为 TWCN ${CURRENT_YEAR} 年度总结打赏`)}&affiliate_code=ddnet`
 				: 'https://ko-fi.com/tsfreddie'}
-			class="absolute z-100 right-0 top-0 rounded-bl-xl bg-purple-600 px-3 py-2 text-white hover:bg-purple-800 hover:duration-200 shadow-lg shadow-purple-800/40 flex items-center gap-2 group text-sm transition-all duration-700 ease-in-out"
+			class="glass group absolute right-0 top-0 z-100 flex items-center gap-2 rounded-bl-2xl px-3 py-2 text-sm text-paper/80 transition-all duration-700 ease-in-out hover:text-paper"
 			class:translate-x-[calc(100%-42px)]={cardReady && !isShareCard}
 			title="Buy me a coffee"
 			target="_blank"
@@ -1316,12 +1300,10 @@
 			</span>
 		</a>
 
-		<div
-			class="absolute z-100 right-0 bottom-0 rounded-tl-xl bg-blue-500 pl-4 pr-2 py-0.5 flex items-center gap-4"
-		>
-			<div class="text-xs flex flex-col items-center justify-center">
-				<div>{m.page_timezone()}</div>
-				<div>{data.tz ?? DateTime.local().zoneName}</div>
+		<div class="glass absolute bottom-0 right-0 z-100 flex items-center gap-4 rounded-tl-2xl py-1.5 pl-4 pr-2">
+			<div class="flex flex-col items-start justify-center">
+				<div class="eyebrow text-white/35" style="font-size: 0.55rem">{m.page_timezone()}</div>
+				<div class="num text-[11px] text-white/70">{data.tz ?? DateTime.local().zoneName}</div>
 			</div>
 			<div class="relative">
 				<button
@@ -1346,13 +1328,13 @@
 				{#if dropdownOpen}
 					<div
 						in:slide={{ duration: 300, easing: easeOut }}
-						class="absolute bottom-full right-0 mb-1 text-sm bg-slate-600/70 backdrop-blur-xs rounded-lg shadow-lg z-10 grid grid-cols-2 min-w-72 overflow-hidden"
+						class="glass absolute bottom-full right-0 mb-2 z-10 grid min-w-72 grid-cols-2 overflow-hidden rounded-2xl text-sm shadow-2xl shadow-black/60"
 					>
 						{#each locales as locale}
 							<button
-								class="border-b border-r border-slate-800 text-left w-full px-3 py-1.5 text-white text-nowrap hover:bg-slate-700 cursor-pointer {locale.code ===
+								class="w-full cursor-pointer whitespace-nowrap border-b border-white/5 px-3 py-2 text-left text-white/80 transition-colors hover:bg-white/10 hover:text-paper {locale.code ===
 								getLocale()
-									? 'bg-slate-500'
+									? 'text-lime'
 									: ''}"
 								onclick={async () => {
 									scrollVersion = -100;
@@ -1393,18 +1375,6 @@
 		user-select: text;
 	}
 
-	@keyframes glow {
-		0% {
-			opacity: 0.2;
-		}
-		50% {
-			opacity: 1;
-		}
-		100% {
-			opacity: 0.2;
-		}
-	}
-
 	@keyframes teeIn {
 		0% {
 			transform: translateX(var(--vx)) translateY(var(--vy));
@@ -1420,25 +1390,14 @@
 		transform: translateX(var(--vx)) translateY(var(--vy));
 	}
 
-	.glow-text {
-		animation: glow 3.5s ease-in-out infinite;
-		text-shadow:
-			0 0 40px rgba(255, 195, 106, 1),
-			0 0 20px rgba(255, 203, 92, 1),
-			0 2px 8px rgba(0, 0, 0, 0.9),
-			0 4px 16px rgba(255, 195, 85, 1);
-	}
-
 	.card-format {
-		transition: box-shadow 1s ease-in-out;
-		box-shadow:
-			inset 0 0 1em 0.25em #00000044,
-			0 0.05em 0em #ffffff88;
+		transition:
+			box-shadow 0.8s var(--ease-expo),
+			transform 0.8s var(--ease-expo);
+		box-shadow: 0 1.5rem 3.5rem -1.5rem rgb(0 0 0 / 0.85);
 	}
 
 	.card-format.card-active {
-		box-shadow:
-			inset 0 0 1em 0.25em #00000044,
-			0 0.05em 0.2em #ffffff88;
+		box-shadow: 0 2rem 4rem -1.25rem rgb(0 0 0 / 0.95);
 	}
 </style>

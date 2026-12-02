@@ -477,7 +477,7 @@ const generateCardsInternal = async (
 							{
 								data: d.graph_p,
 								borderColor: '#fdd300',
-								backgroundColor: 'rgba(253, 211, 0, 0.1)',
+								backgroundColor: 'rgba(253,211,0,0.14)',
 								fill: true,
 								pointRadius: 0,
 								tension: 0.2,
@@ -501,7 +501,7 @@ const generateCardsInternal = async (
 						scales: {
 							x: {
 								display: true,
-								grid: { color: '#d4d4d855', drawTicks: false, tickColor: '#d4d4d855' },
+								grid: { color: 'rgba(255,255,255,0.16)', drawTicks: false, tickColor: 'rgba(255,255,255,0.16)' },
 								ticks: {
 									color: '#0000',
 									align: 'inner',
@@ -518,7 +518,7 @@ const generateCardsInternal = async (
 							},
 							y: {
 								display: true,
-								grid: { color: '#d4d4d855', drawTicks: false, tickColor: '#d4d4d855' },
+								grid: { color: 'rgba(255,255,255,0.16)', drawTicks: false, tickColor: 'rgba(255,255,255,0.16)' },
 								ticks: {
 									padding: 20,
 									stepSize,
@@ -1243,7 +1243,7 @@ const generateCardsInternal = async (
 						{
 							data: activity,
 							borderColor: '#fdd300',
-							backgroundColor: 'rgba(253, 211, 0, 0.2)',
+							backgroundColor: 'rgba(253,211,0,0.25)',
 							borderWidth: 3,
 							pointRadius: 4,
 							pointBackgroundColor: '#fdd300',
@@ -1253,7 +1253,7 @@ const generateCardsInternal = async (
 						{
 							data: completion,
 							borderColor: '#60a5fa',
-							backgroundColor: 'rgba(96, 165, 250, 0.2)',
+							backgroundColor: 'rgba(96,165,250,0.2)',
 							borderWidth: 3,
 							pointRadius: 2,
 							pointBackgroundColor: '#60a5fa',
@@ -1277,10 +1277,10 @@ const generateCardsInternal = async (
 					scales: {
 						r: {
 							angleLines: {
-								color: '#d4d4d855'
+								color: 'rgba(255,255,255,0.16)'
 							},
 							grid: {
-								color: '#d4d4d855'
+								color: 'rgba(255,255,255,0.16)'
 							},
 							backgroundColor: '#0000002d',
 							pointLabels: {
@@ -1385,7 +1385,7 @@ const generateCardsInternal = async (
 						{
 							data: t5mData,
 							borderColor: '#60a5fa',
-							backgroundColor: 'rgba(96, 165, 250, 0.8)',
+							backgroundColor: 'rgba(253,211,0,0.9)',
 							borderWidth: 2,
 							borderRadius: 4,
 							barPercentage: 0.7,
@@ -1584,7 +1584,7 @@ const generateCardsInternal = async (
 										x: [item.x[0], item.x[1]],
 										y: item.y
 									})) as any,
-									backgroundColor: 'rgba(96, 165, 250, 0.4)',
+									backgroundColor: 'rgba(96,165,250,0.45)',
 									borderRadius: 5,
 									borderSkipped: false,
 									barPercentage: 0.95,

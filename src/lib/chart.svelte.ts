@@ -16,7 +16,7 @@ const chartAreaBackground: Plugin = {
 		if ((chart.config.options as any)?.noCustomBackground) return;
 		const { ctx, chartArea } = chart;
 		ctx.save();
-		ctx.fillStyle = '#0000002d';
+		ctx.fillStyle = 'rgba(8,8,10,0.34)';
 		ctx.fillRect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
 		ctx.restore();
 	}
@@ -36,10 +36,9 @@ const renderLabel = (ctx: CanvasRenderingContext2D, label: LabelItem) => {
 	let y = label.options.translation![1];
 	y += label.textOffset;
 
-	ctx.fillStyle = '#3f3f46E6';
-	ctx.fillStyle = 'oklch(0.37 0.00354074 -0.0125085 / 0.9)';
-	ctx.strokeStyle = '#71717b';
-	ctx.strokeStyle = 'oklch(55.2% 0.016 285.938)';
+	// paper pill, ink text: the same chip language the DOM slides use
+	ctx.fillStyle = 'rgba(247,247,244,0.94)';
+	ctx.strokeStyle = 'rgba(8,8,10,0.08)';
 	ctx.lineWidth = 1;
 	let measure = ctx.measureText(label.label);
 	if (measure.width > 220 && label.font) {
@@ -84,8 +83,7 @@ const renderLabel = (ctx: CanvasRenderingContext2D, label: LabelItem) => {
 	ctx.stroke();
 
 	ctx.lineWidth = 0;
-	ctx.fillStyle = '#d4d4d8';
-	ctx.fillStyle = 'oklch(87.1% 0.006 286.286)';
+	ctx.fillStyle = 'rgba(8,8,10,0.88)';
 
 	ctx.fillText(label.label, x, y);
 };
@@ -166,7 +164,7 @@ const barDataLabels: Plugin = {
 				const value = dataset.data[index];
 				if (value == null) return;
 
-				ctx.fillStyle = '#fdd300';
+				ctx.fillStyle = '#f7f7f4';
 				ctx.font = `bold 20px ${Chart.defaults.font.family}`;
 				ctx.textAlign = 'left';
 				ctx.textBaseline = 'middle';
