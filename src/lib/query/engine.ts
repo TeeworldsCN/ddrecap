@@ -364,18 +364,25 @@ ON m.Map = r.Map AND m.Points > 0 ORDER BY Time desc LIMIT 1;
 	) as [string, number, number];
 
 	/** Map released this year most finished maps */
+	// the release list is 30-40 maps: letting the join run over every race row
+	// instead of filtering by the map list first cost 1.6s on a 400k-race account
+	const thisYearMapCount =
+		(one(`SELECT COUNT(*) FROM maps WHERE Timestamp >= ? AND Timestamp <= ? AND Points > 0;`, [
+			berlinYearStart,
+			berlinYearEnd
+		])?.[0] as number) || 0;
 	const thisYearMapFinishes = all(
 		`
-WITH thisYearMaps AS (SELECT Type, Map FROM maps WHERE Timestamp >= ? AND Timestamp <= ? AND Points > 0)
-SELECT thisYearMaps.Map, COUNT(race.Map) as Finishes
-FROM race RIGHT JOIN thisYearMaps ON race.Map = thisYearMaps.Map AND Timestamp >= ? AND Timestamp <= ? GROUP BY thisYearMaps.Map ORDER BY Finishes DESC;
-		`,
-		[berlinYearStart, berlinYearEnd, berlinYearStart, yearEnd]
+SELECT race.Map, COUNT(*) AS Finishes FROM race
+WHERE race.Timestamp >= ? AND race.Timestamp <= ?
+  AND race.Map IN (SELECT Map FROM maps WHERE Timestamp >= ? AND Timestamp <= ? AND Points > 0)
+GROUP BY race.Map ORDER BY Finishes DESC;`,
+		[berlinYearStart, yearEnd, berlinYearStart, berlinYearEnd]
 	) as [string, number][];
 
 	/** This year map finishes */
 	const ymf = [
-		thisYearMapFinishes.length,
+		thisYearMapCount,
 		thisYearMapFinishes.filter((data) => data[1]).length,
 		thisYearMapFinishes[0]?.[0],
 		thisYearMapFinishes[0]?.[1]
@@ -600,18 +607,26 @@ FROM race JOIN YearMapTimes ON race.Map = YearMapTimes.Map AND race.Timestamp < 
 		[yearStart, yearEnd]
 	) as [string, number, number, number, number];
 
-	/** Longest absence that ended inside the year */
-	const gap = one(
-		`
-WITH g AS (
-	SELECT Timestamp, Map, Timestamp - lag(Timestamp) OVER (ORDER BY Timestamp) AS Gap
-	FROM race
-)
-SELECT Gap, Timestamp - Gap, Timestamp, Map FROM g
-WHERE Gap IS NOT NULL AND Timestamp >= ? AND Timestamp <= ?
-ORDER BY Gap DESC LIMIT 1;`,
+	/** Longest absence that ended inside the year. Walking the year in order
+	 * beats a window function over the whole history: one index range scan plus
+	 * the single finish before it, which is all a gap can start from. */
+	const gapRows = all(
+		`SELECT Timestamp, Map FROM race WHERE Timestamp >= ? AND Timestamp <= ? ORDER BY Timestamp;`,
 		[yearStart, yearEnd]
-	) as [number, number, number, string];
+	) as [number, string][];
+	let gap: [number, number, number, string] | undefined;
+	{
+		let prev = one(`SELECT Timestamp FROM race WHERE Timestamp < ? ORDER BY Timestamp DESC LIMIT 1;`, [
+			yearStart
+		])?.[0] as number | undefined;
+		for (const [ts, map] of gapRows) {
+			if (prev != null) {
+				const delta = ts - prev;
+				if (!gap || delta > gap[0]) gap = [delta, prev, ts, map];
+			}
+			prev = ts;
+		}
+	}
 
 	/** Finishes per weekday x hour, for the clock card */
 	const hourCells = all(
@@ -665,39 +680,26 @@ ORDER BY C DESC LIMIT 1;`.replace('$offset', `'${offset}'`),
 	/** Personal bests: how often this year beat the player's own record */
 	const pb = one(
 		`
-WITH thisYear AS (
-	SELECT Map, Time, Timestamp FROM race WHERE Timestamp >= ? AND Timestamp <= ?
-),
-before AS (
-	SELECT Map, Time, Timestamp FROM race WHERE Timestamp < ?
-)
+WITH prior AS (SELECT Map, min(Time) AS Best FROM race WHERE Timestamp < ?1 GROUP BY Map),
+year AS (SELECT Map, min(Time) AS Best FROM race WHERE Timestamp >= ?2 AND Timestamp <= ?3 GROUP BY Map)
 SELECT
 	-- a first finish has no record to beat, so only races on maps that were
 	-- already finished before can count as one
-	(SELECT COUNT(*) FROM thisYear t
-	 WHERE (SELECT min(b.Time) FROM before b WHERE b.Map = t.Map) IS NOT NULL
-	   AND t.Time < (SELECT min(b.Time) FROM before b WHERE b.Map = t.Map)),
-	(SELECT COUNT(*) FROM (
-		SELECT t.Map FROM thisYear t
-		GROUP BY t.Map
-		HAVING (SELECT min(b.Time) FROM before b WHERE b.Map = t.Map) IS NOT NULL
-		   AND min(t.Time) < (SELECT min(b.Time) FROM before b WHERE b.Map = t.Map)
-	)),
-	(SELECT COUNT(*) FROM (
-		SELECT t.Map FROM thisYear t
-		GROUP BY t.Map
-		HAVING (SELECT min(b.Time) FROM before b WHERE b.Map = t.Map) IS NULL
-	));`,
-		[yearStart, yearEnd, yearStart]
+	(SELECT count(*) FROM race r JOIN prior p ON p.Map = r.Map
+	 WHERE r.Timestamp >= ?2 AND r.Timestamp <= ?3 AND r.Time < p.Best),
+	(SELECT count(*) FROM year y JOIN prior p ON p.Map = y.Map WHERE y.Best < p.Best),
+	(SELECT count(*) FROM year y LEFT JOIN prior p ON p.Map = y.Map WHERE p.Map IS NULL);`,
+		[yearStart, yearStart, yearEnd]
 	) as [number, number, number];
 
 	/** cumulative count of those improvements, one bucket per week */
 	const pbEvents = all(
 		`
-SELECT Timestamp FROM race r WHERE r.Timestamp >= ? AND r.Timestamp <= ?
-AND r.Time < (SELECT min(b.Time) FROM race b WHERE b.Map = r.Map AND b.Timestamp < r.Timestamp)
+WITH prior AS (SELECT Map, min(Time) AS Best FROM race WHERE Timestamp < ?1 GROUP BY Map)
+SELECT r.Timestamp FROM race r JOIN prior p ON p.Map = r.Map
+WHERE r.Timestamp >= ?2 AND r.Timestamp <= ?3 AND r.Time < p.Best
 ORDER BY r.Timestamp;`,
-		[yearStart, yearEnd]
+		[yearStart, yearStart, yearEnd]
 	) as [number][];
 	const pbw = new Array<number>(53).fill(0);
 	for (const [ts] of pbEvents) {
