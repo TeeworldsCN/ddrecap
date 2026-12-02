@@ -741,11 +741,11 @@
 {#snippet cardSnippet(id: number, card: CardData, format: CardFormat)}
 	{@const isArt = card.noBackdrop === true || card.format === 'share'}
 	<!-- every card leans by its own angle, so the deck never alternates -->
-	{@const tilt = (((id * 37) % 13) - 6) * 0.42}
+	{@const tilt = (((id * 37) % 13) - 6) * 1.05}
 	<div
 		id="card-{id}"
 		use:resizeListener={{ active: id == 0 }}
-		class="card relative mx-auto my-6 aspect-square w-[min(88vw,75svh)] shrink-0 select-none sm:w-[min(23rem,72svh)]"
+		class="card relative mx-auto my-6 aspect-square w-[min(88vw,74svh)] shrink-0 select-none sm:w-[min(26rem,72svh)] lg:w-[min(32rem,76svh)]"
 		style:font-size="{fontSize}px"
 		style:--tilt="{tilt}deg"
 		class:is-current={id == currentCard}
@@ -1116,7 +1116,7 @@
 		<div class="flex flex-1 flex-col justify-center">
 			<div class="mx-auto w-full max-w-sm">
 				<h1
-					class="text-[clamp(2.5rem,12.5vw,3.5rem)] font-semibold leading-[0.9] tracking-[-0.045em]"
+					class="text-[clamp(2.5rem,11vw,4.25rem)] font-semibold leading-[0.9] tracking-[-0.045em]"
 				>
 					{recapTitleParts[0]}{#if recapTitleParts.length > 1}<span
 							class="num font-extrabold text-gold [text-shadow:0_0.06em_0_#a98a00,0_0_0.5em_#fdd30044]"
@@ -1394,29 +1394,32 @@
 		--tilt: 0deg;
 		transform-origin: 50% 62%;
 		transition:
-			transform 880ms var(--ease-expo),
-			opacity 620ms var(--ease-expo);
+			transform 1000ms cubic-bezier(0.2, 1, 0.28, 1),
+			opacity 680ms var(--ease-expo);
 	}
 
 	.card.near {
 		will-change: transform, opacity;
 	}
 
+	/* arriving cards settle with a little overshoot, like a card dropped
+	   onto a table */
 	.card.is-current {
 		transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
 		opacity: 1;
+		transition-timing-function: cubic-bezier(0.16, 1.22, 0.3, 1);
 	}
 
-	/* above the fold: leans back and to one side, smaller, nearly gone */
+	/* above the fold: leans back and to one side, shrinks, fades */
 	.card.is-past {
-		transform: translate3d(-1.5%, -2%, 0) rotate(calc(var(--tilt) * -1)) scale(0.9);
-		opacity: 0.05;
+		transform: translate3d(-3%, -7%, 0) rotate(calc(var(--tilt) * -1.35)) scale(0.84);
+		opacity: 0.12;
 	}
 
 	/* below the fold: mirrored, and a touch tighter, because it is coming */
 	.card.is-future {
-		transform: translate3d(1.5%, 2%, 0) rotate(var(--tilt)) scale(0.93);
-		opacity: 0.05;
+		transform: translate3d(3%, 7%, 0) rotate(calc(var(--tilt) * 1.35)) scale(0.88);
+		opacity: 0.12;
 	}
 
 	/* the art drifts against the card, so the panel and its map are not one
@@ -1426,11 +1429,11 @@
 	}
 
 	.card.is-past .card-bg {
-		transform: translate3d(0, -4%, 0) scale(1.08);
+		transform: translate3d(0, -8%, 0) scale(1.14);
 	}
 
 	.card.is-future .card-bg {
-		transform: translate3d(0, 4%, 0) scale(1.08);
+		transform: translate3d(0, 8%, 0) scale(1.14);
 	}
 
 	.card.is-current .card-bg {
@@ -1440,7 +1443,7 @@
 	/* the copy assembles itself, one line at a time */
 	.stagger {
 		opacity: 0;
-		transform: translate3d(0, 0.55em, 0) scale(0.985);
+		transform: translate3d(0, 0.8em, 0) scale(0.96);
 		transition:
 			opacity 420ms var(--ease-expo),
 			transform 760ms var(--ease-expo);
