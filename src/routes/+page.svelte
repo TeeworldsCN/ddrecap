@@ -162,16 +162,32 @@
 	// Every cue a card owns is scheduled the moment it becomes current, with the
 	// same offsets the CSS transitions use, so a badge that lands at 820ms also
 	// *sounds* at 820ms even if the main thread is decoding map art.
+	// achievements climb: each one is pitched by how many came before it, so a
+	// recap of seven badges is a seven-step run instead of seven identical dings
+	const badgeOffset = (index: number) => {
+		const cards = totalCards?.cards ?? [];
+		let n = 0;
+		for (let i = 0; i < index; i++) n += cards[i]?.titles?.length ?? 0;
+		return n;
+	};
+
 	const cueCard = (index: number) => {
 		const cards = totalCards?.cards;
 		if (!cards?.[index] || !soundOn) return;
 
-		// One touch per event: the card settling, the value chip knocking in,
-		// and a press for each achievement. Nothing per line of copy — a tap
-		// under every sentence is what turns a recap into a rattle.
 		beginCard();
 		const card = cards[index];
-		(card.titles ?? []).forEach((_, i) => sfxPress(0.82 + i * 0.24, i));
+		const offset = badgeOffset(index);
+
+		if (card.format === 'share') {
+			// the summary *is* the achievements, so it is voiced with the same cue:
+			// the whole ladder, played back as one run
+			const all = totalCards?.titles ?? [];
+			all.slice(0, 12).forEach((_, i) => sfxPress(0.45 + i * 0.085, offset + i));
+			return;
+		}
+
+		(card.titles ?? []).forEach((_, i) => sfxPress(0.82 + i * 0.24, offset + i));
 	};
 
 	let lastCuedCard = -1;

@@ -11,9 +11,10 @@
  *   card settles        pop:cork     "a cap coming off / a card landing"
  *   card slides         swish:in/out "a UI panel or card sliding"
  *   value chip          pop:tiny     "a small dot or badge appearing"
- *   achievement         brick:snap   "a brick pressed onto studs"
- *   button              press:soft   "a gentle toggle"
- *   summary card        chime:bell   tuned, so it gets a key
+ *   achievement         chime:glint  "a tiny glint on a highlight", pitched up
+ *                                    one pentatonic step per achievement
+ *   button              tick:ui      "an interface tick"
+ *   summary card        the same glint, the whole ladder played back
  *
  * Rendering is pure and seeded, so every cue is rendered once into an
  * AudioBuffer and reused: two takes per cue for variety, rendered one at a time
@@ -32,12 +33,14 @@ type Cue = {
 	trim?: number;
 };
 
+/** major pentatonic, so a run of achievements climbs instead of clashing */
+const LADDER = [0, 2, 4, 7, 9, 12, 14, 16];
+
 const CUES = {
 	swipeIn: { kind: 'swish', variant: 'in', trim: 0.7 },
 	swipeOut: { kind: 'swish', variant: 'out', trim: 0.7 },
-	badge: { kind: 'brick', variant: 'snap', trim: 0.85 },
-	tap: { kind: 'tick', variant: 'ui', trim: 0.9 },
-	summary: { kind: 'chime', variant: 'glint', opts: { key: 'D' }, trim: 0.7 }
+	badge: { kind: 'chime', variant: 'glint', opts: { key: 'D' }, trim: 1.7 },
+	tap: { kind: 'tick', variant: 'ui', trim: 0.9 }
 } satisfies Record<string, Cue>;
 
 type CueName = keyof typeof CUES;
@@ -46,8 +49,9 @@ const TAKES = 2;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-const buffers = new Map<CueName, AudioBuffer[]>();
-const queue: CueName[] = [];
+const buffers = new Map<string, AudioBuffer[]>();
+type Job = { name: CueName; semis: number };
+const queue: Job[] = [];
 let rendering = false;
 let enabled = true;
 let preferenceLoaded = false;
@@ -89,9 +93,12 @@ export function unlock() {
 		master = ctx.createGain();
 		master.gain.value = enabled ? 0.6 : 0;
 		master.connect(ctx.destination);
-		// warm the cues that fire first, then the rest while the page is idle
-		queue.unshift('swipeIn', 'swipeOut');
-		queue.push('badge', 'tap', 'summary');
+		// warm the cues that fire first, then the rest while the page is idle —
+		// including the achievement ladder, so no badge ever renders on the event
+		queue.unshift({ name: 'swipeIn', semis: 0 }, { name: 'swipeOut', semis: 0 });
+		queue.push({ name: 'tap', semis: 0 });
+		for (const semis of LADDER) queue.push({ name: 'badge', semis });
+		queue.push({ name: 'badge', semis: 12 + LADDER[LADDER.length - 1] });
 		pump();
 	}
 	if (ctx.state !== 'running') void ctx.resume();
@@ -104,17 +111,25 @@ const idle = (fn: () => void) => {
 	else setTimeout(fn, 32);
 };
 
+const keyOf = (job: Job) => (job.semis === 0 ? job.name : `${job.name}@${job.semis}`);
+
 /** render the queue one cue at a time, never two in the same frame */
 function pump() {
-	const name = queue.find((cue) => !buffers.has(cue));
-	if (!name) return;
+	const job = queue.find((entry) => !buffers.has(keyOf(entry)));
+	if (!job) return;
 	idle(() => {
+		const { name, semis } = job;
 		const cue = CUES[name] as Cue;
 		const takes: AudioBuffer[] = [];
 		for (let i = 0; i < TAKES; i++) {
 			const rendered = renderSfx(
 				cue.kind,
-				{ ...cue.opts, variant: cue.variant, seed: 1 + i * 7919 + 17 },
+				{
+					...cue.opts,
+					variant: cue.variant,
+					pitch: (cue.opts?.pitch ?? 0) + semis,
+					seed: 1 + i * 7919 + 17
+				},
 				48000
 			);
 			const buffer = ctx!.createBuffer(2, rendered.L.length, rendered.sr);
@@ -122,26 +137,31 @@ function pump() {
 			buffer.getChannelData(1).set(rendered.R);
 			takes.push(buffer);
 		}
-		buffers.set(name, takes);
+		buffers.set(keyOf(job), takes);
 		rendering = false;
 		pump();
 	});
 }
 
-function play(name: CueName, when = 0, gainScale = 1) {
+function play(name: CueName, when = 0, gainScale = 1, semis = 0) {
 	if (!enabled || !ctx || !master) return;
 	if (ctx.state !== 'running') void ctx.resume();
-	const takes = buffers.get(name);
+	const key = semis === 0 ? name : `${name}@${semis}`;
+	const takes = buffers.get(key);
 	if (!takes) {
 		// not rendered yet: render now so the first hit is not silent
 		const cue = CUES[name] as Cue;
-		const rendered = renderSfx(cue.kind, { ...cue.opts, variant: cue.variant, seed: 1 }, 48000);
+		const rendered = renderSfx(
+			cue.kind,
+			{ ...cue.opts, variant: cue.variant, pitch: (cue.opts?.pitch ?? 0) + semis, seed: 1 },
+			48000
+		);
 		const buffer = ctx.createBuffer(2, rendered.L.length, rendered.sr);
 		buffer.getChannelData(0).set(rendered.L);
 		buffer.getChannelData(1).set(rendered.R);
-		buffers.set(name, [buffer]);
-		queue.splice(queue.indexOf(name), 1);
-		return play(name, when, gainScale);
+		buffers.set(key, [buffer]);
+		// a transposed take is rendered on demand and kept, not queued
+		return play(name, when, gainScale, semis);
 	}
 
 	const cue = CUES[name] as Cue;
@@ -164,9 +184,16 @@ export function beginCard(direction: 1 | -1 = 1) {
 }
 
 export const chip = () => {};
-export const press = (at: number, step: number) => play('badge', at, 1 - Math.min(step, 4) * 0.05);
+/**
+ * An achievement: one glint, pitched by how many the player has collected so
+ * far. Eight steps up the pentatonic, then the next octave.
+ */
+export const press = (at: number, step: number) => {
+	const semis = LADDER[step % LADDER.length] + 12 * Math.floor(step / LADDER.length);
+	play('badge', at, 1, semis);
+};
 export const tap = () => play('tap');
-export const bell = (at = 0) => play('summary', at);
+export const bell = () => {};
 
 /** retired cue names the page still calls */
 export const line = () => {};
