@@ -1793,8 +1793,25 @@ const generateCardsInternal = async (
 			b: 34,
 			content: [
 				{ type: 't', text: m.card_pb_verse_1() },
-				{ type: 'b', text: m.unit_times({ count: times }), bg: '#f1faee', color: '#000', rotation: -2 },
-				{ type: 't', text: m.card_pb_verse_2({ maps: mapsImproved }) },
+				// a record usually falls once per map, and then "9 times on 9 maps"
+				// reads like a stutter — say it once, and only split it when the
+				// counts actually differ
+				times === mapsImproved
+					? {
+							type: 'b',
+							text: m.unit_maps({ count: mapsImproved }),
+							bg: '#f1faee',
+							color: '#000',
+							rotation: -2
+						}
+					: {
+							type: 'b',
+							text: m.unit_times({ count: times }),
+							bg: '#f1faee',
+							color: '#000',
+							rotation: -2
+						},
+				{ type: 't', text: times === mapsImproved ? '' : m.card_pb_verse_2({ maps: mapsImproved }) },
 				{ type: 't', text: m.card_pb_verse_3({ maps: firstMaps }) }
 			],
 			background: '/assets/yearly/g.png',
