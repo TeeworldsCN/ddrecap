@@ -39,6 +39,13 @@ export const month = (month: number, displayLocale: string) => {
 	return DateTime.fromObject({ month }).setLocale(locale).toLocaleString({ month: 'long' });
 };
 
+export const weekday = (day: number, displayLocale: string) => {
+	let locale = convertLocale(displayLocale);
+	return DateTime.fromObject({ weekday: day as 1 | 2 | 3 | 4 | 5 | 6 | 7 })
+		.setLocale(locale)
+		.toLocaleString({ weekday: 'long' });
+};
+
 export const date = (date: Date, tz: string, displayLocale: string) => {
 	let locale = convertLocale(displayLocale);
 	return DateTime.fromJSDate(date).setLocale(locale).setZone(tz).toLocaleString(DateTime.DATE_MED);

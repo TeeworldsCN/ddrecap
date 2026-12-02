@@ -9,7 +9,8 @@ import {
 	escapeHTML,
 	getPlayerSkinBatch,
 	month,
-	time
+	time,
+	weekday as weekdayName
 } from './helpers';
 import type { m as messages } from './paraglide/messages';
 import type { YearlyData } from './query/engine';
@@ -83,6 +84,14 @@ export interface CardData {
 	noBackdrop?: boolean;
 	/** one entry per day of the year: drawn as a ring of ticks */
 	ring?: number[];
+	/** [solo, team] finishes: drawn as a donut */
+	share?: [number, number];
+	/** finishes per weekday x hour (Mon first): drawn as a heat grid */
+	clock?: number[];
+	/** when in the busiest day the finishes happened, 0..1 */
+	dots?: number[];
+	/** cumulative personal bests per week: drawn as a rising line */
+	spark?: number[];
 	chart?: ChartConfiguration;
 }
 
@@ -875,6 +884,23 @@ const generateCardsInternal = async (
 		});
 	}
 
+	// 一年里最不肯下线的那一天
+	if (d.bd && d.bd[0] > 1 && d.bdl && d.bdl.length > 0) {
+		const [count, first] = d.bd;
+		cards.push({
+			dots: d.bdl,
+			b: 42,
+			content: [
+				{ type: 't', text: m.card_day_verse_1() },
+				{ type: 'b', text: m.unit_times({ count }), bg: '#fdd300', color: '#000', rotation: 3 },
+				{ type: 't', text: m.card_day_verse_2({ date: date(new Date(first * 1000), tz, locale) }) },
+				{ type: 't', text: m.card_day_verse_3() }
+			],
+			background: '/assets/yearly/w.png',
+			mapper: mapFormat('willow')
+		});
+	}
+
 	if (d.tr && d.mmr && d.mmr[1] > 0) {
 		let bg;
 		if (d.mmr[0] >= 1 && d.mmr[0] < 4) {
@@ -925,6 +951,32 @@ const generateCardsInternal = async (
 				}
 			],
 			...bg
+		});
+	}
+
+	// 一天里的作息：周几 × 几点，越亮越常出现
+	if (d.hc && d.tr && d.tr >= 10) {
+		let bestCell = 0;
+		let bestCount = 0;
+		for (let i = 0; i < d.hc.length; i++) {
+			if (d.hc[i] > bestCount) {
+				bestCount = d.hc[i];
+				bestCell = i;
+			}
+		}
+		const wd = Math.floor(bestCell / 24);
+		const hour = bestCell % 24;
+
+		cards.push({
+			clock: d.hc,
+			b: 30,
+			content: [
+				{ type: 't', text: m.card_clock_verse_1() },
+				{ type: 't', text: m.card_clock_verse_2({ weekday: weekdayName(wd, locale), hour }) },
+				{ type: 't', text: m.card_clock_verse_3() }
+			],
+			background: '/assets/yearly/nd.png',
+			mapper: mapFormat('Until Dawn')
 		});
 	}
 
@@ -1712,6 +1764,23 @@ const generateCardsInternal = async (
 		});
 	}
 
+	// 刷新自己的记录，一次一次
+	if (d.pb && d.pb[0] > 0 && d.tr && d.tr >= 20) {
+		const [times, mapsImproved, firstMaps] = d.pb;
+		cards.push({
+			spark: d.pbw,
+			b: 34,
+			content: [
+				{ type: 't', text: m.card_pb_verse_1() },
+				{ type: 'b', text: m.unit_times({ count: times }), bg: '#f1faee', color: '#000', rotation: -2 },
+				{ type: 't', text: m.card_pb_verse_2({ maps: mapsImproved }) },
+				{ type: 't', text: m.card_pb_verse_3({ maps: firstMaps }) }
+			],
+			background: '/assets/yearly/g.png',
+			mapper: mapFormat('Grenadium')
+		});
+	}
+
 	if (d.bi && d.bi[2] >= 1) {
 		// 单次最大提升
 		const titles: any[] = [];
@@ -1758,6 +1827,25 @@ const generateCardsInternal = async (
 			],
 			background: '/assets/yearly/nn.png',
 			mapper: mapFormat('Not Novice')
+		});
+	}
+
+	// 一个人过图，还是一群人过图
+	if (d.st && d.st[1] > 0 && (d.st[0] || 0) + d.st[1] >= 20) {
+		const [solo, team] = d.st;
+		const percent = Math.round((team / (solo + team)) * 100);
+
+		cards.push({
+			share: [solo, team],
+			// the chips have to clear the inner edge of the donut
+			l: 24,
+			r: 24,
+			content: [
+				{ type: 't', text: m.card_share_verse_1({ percent }), t: -2 },
+				{ type: 't', text: m.card_share_verse_2({ solo }), b: -2 }
+			],
+			background: '/assets/yearly/mh.png',
+			mapper: mapFormat('Moonshine')
 		});
 	}
 

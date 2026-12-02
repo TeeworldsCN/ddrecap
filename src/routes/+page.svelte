@@ -782,6 +782,19 @@
 		}
 	};
 
+	/** polyline through per-bucket values, in svg user units */
+	const sparkPath = (values: number[], x0: number, y0: number, w: number, h: number) => {
+		if (!values || values.length < 2) return '';
+		const max = Math.max(1, ...values);
+		return values
+			.map((v, i) => {
+				const x = x0 + (i / (values.length - 1)) * w;
+				const y = y0 + h - (v / max) * h;
+				return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+			})
+			.join(' ');
+	};
+
 	const getFormat = (format: string | undefined) => {
 		switch (format) {
 			case 'share':
@@ -979,13 +992,8 @@
 			{#if card.ring}
 				<!-- the year as a ring: one tick per day, brighter where more was
 				     finished, so the gaps read before the text explains them -->
-				<svg
-					class="stagger absolute inset-0 h-full w-full"
-					style:--d="120ms"
-					viewBox="0 0 512 512"
-					aria-hidden="true"
-				>
-					<circle cx="256" cy="256" r="240" fill="rgba(6,9,14,0.62)" />
+				<svg class="absolute inset-0 h-full w-full" viewBox="0 0 512 512" aria-hidden="true">
+					<circle class="ring-disc" cx="256" cy="256" r="240" fill="rgba(6,9,14,0.62)" />
 					{#each card.ring as count, i}
 						<line
 							x1="256"
@@ -995,6 +1003,8 @@
 							stroke-width="3"
 							stroke-linecap="round"
 							transform="rotate({(i * 360) / (card.ring.length || 1)} 256 256)"
+							class="ring-tick"
+							style="--d:{(i * 1800) / (card.ring.length || 1)}ms; --o:{count > 0 ? 1 : 0.09}"
 							stroke={count === 0
 								? '#ffffff'
 								: count < 3
@@ -1002,9 +1012,127 @@
 									: count < 6
 										? '#fdd300'
 										: '#fff6c0'}
-							opacity={count > 0 ? 1 : 0.09}
 						/>
 					{/each}
+				</svg>
+			{/if}
+			{#if card.share}
+				{@const total = Math.max(1, card.share[0] + card.share[1])}
+				{@const circ = 2 * Math.PI * 168}
+				{@const soloLen = (card.share[0] / total) * circ}
+				{@const teamLen = circ - soloLen}
+				<!-- solo vs team: two arcs that sweep in from the top -->
+				<svg class="absolute inset-0 h-full w-full" viewBox="0 0 512 512" aria-hidden="true">
+					<circle cx="256" cy="256" r="168" fill="none" stroke="rgba(8,11,17,0.55)" stroke-width="46" />
+					<circle
+						class="arc"
+						cx="256"
+						cy="256"
+						r="168"
+						fill="none"
+						stroke="#f7f7f4" stroke-opacity="0.5"
+						stroke-width="26"
+						transform="rotate(-90 256 256)"
+						stroke-dasharray="{soloLen} {circ}"
+						style="--len:{soloLen}; --d:80ms"
+					/>
+					<circle
+						class="arc"
+						cx="256"
+						cy="256"
+						r="168"
+						fill="none"
+						stroke="#fdd300"
+						stroke-width="26"
+						transform="rotate({-90 + (soloLen / circ) * 360} 256 256)"
+						stroke-dasharray="{teamLen} {circ}"
+						style="--len:{teamLen}; --d:{80 + 700 * (soloLen / circ)}ms"
+					/>
+				</svg>
+			{/if}
+			{#if card.clock}
+				{@const peak = Math.max(1, ...card.clock)}
+				<!-- the week as 24 x 7 cells, columns sweeping in left to right -->
+				<svg class="absolute inset-0 h-full w-full" viewBox="0 0 512 512" aria-hidden="true">
+					{#each card.clock as count, i}
+						<rect
+							x={40 + (i % 24) * 18}
+							y={356 + Math.floor(i / 24) * 19}
+							width="15"
+							height="16"
+							rx="3"
+							class="cell"
+							style="--d:{(i % 24) * 16 + Math.floor(i / 24) * 5}ms; --o:{count
+								? 0.3 + 0.7 * (count / peak)
+								: 0.07}"
+							fill={count ? '#fdd300' : '#ffffff'}
+						/>
+					{/each}
+					{#each [0, 6, 12, 18] as h}
+						<text
+							x={40 + h * 18 + 7}
+							y="344"
+							text-anchor="middle"
+							font-size="13"
+							fill="rgba(255,255,255,0.45)">{h}</text
+						>
+					{/each}
+					{#each ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as d, i}
+						<text
+							x="24"
+							y={356 + i * 19 + 12}
+							text-anchor="middle"
+							font-size="12"
+							fill="rgba(255,255,255,0.4)">{d}</text
+						>
+					{/each}
+				</svg>
+			{/if}
+			{#if card.dots}
+				<!-- the busiest day, one dot per finish on a 24 hour axis -->
+				<svg class="absolute inset-0 h-full w-full" viewBox="0 0 512 512" aria-hidden="true">
+					<line x1="46" y1="430" x2="466" y2="430" stroke="rgba(255,255,255,0.14)" stroke-width="2" />
+					{#each [0, 6, 12, 18] as h}
+						<text
+							x={46 + (h / 24) * 420}
+							y="460"
+							text-anchor="middle"
+							font-size="13"
+							fill="rgba(255,255,255,0.45)">{h}:00</text
+						>
+					{/each}
+					{#each card.dots as at, i}
+						<circle
+							cx={46 + at * 420}
+							cy="430"
+							r="14"
+							fill="#fdd300"
+							class="dot"
+							style="--d:{120 + i * 70}ms; --o:0.16"
+						/>
+						<circle
+							cx={46 + at * 420}
+							cy="430"
+							r="6"
+							fill="#fdd300"
+							class="dot"
+							style="--d:{120 + i * 70}ms"
+						/>
+					{/each}
+				</svg>
+			{/if}
+			{#if card.spark}
+				{@const line = sparkPath(card.spark, 46, 352, 420, 100)}
+				<!-- every personal best of the year, accumulating -->
+				<svg class="absolute inset-0 h-full w-full" viewBox="0 0 512 512" aria-hidden="true">
+					<defs>
+						<linearGradient id="pbFade{id}" x1="0" y1="0" x2="0" y2="1">
+							<stop offset="0%" stop-color="#fdd300" stop-opacity="0.34" />
+							<stop offset="100%" stop-color="#fdd300" stop-opacity="0" />
+						</linearGradient>
+					</defs>
+					<path class="spark-fill" d="{line} L466,452 L46,452 Z" fill="url(#pbFade{id})" />
+					<path class="spark-line" d={line} fill="none" stroke="#fdd300" stroke-width="4" stroke-linejoin="round" />
 				</svg>
 			{/if}
 			{#if card.chart}
@@ -1753,6 +1881,73 @@
 	.card.is-revealed .stagger {
 		opacity: 1;
 		transform: none;
+	}
+
+	/* charts drawn inside the card. Delays are only carried on the way in, so
+	   tapping to hide clears the whole thing at once instead of unwinding it. */
+	.ring-disc {
+		opacity: 0;
+		transition: opacity 520ms var(--ease-expo);
+	}
+
+	.card.is-revealed .ring-disc {
+		opacity: 1;
+	}
+
+	.ring-tick,
+	.cell {
+		opacity: 0;
+		transition: opacity 300ms linear;
+	}
+
+	.card.is-revealed .ring-tick,
+	.card.is-revealed .cell {
+		opacity: var(--o, 1);
+		transition-delay: var(--d, 0ms);
+	}
+
+	.arc {
+		stroke-dashoffset: var(--len, 0);
+		transition: stroke-dashoffset 820ms var(--ease-expo);
+	}
+
+	.card.is-revealed .arc {
+		stroke-dashoffset: 0;
+		transition-delay: var(--d, 0ms);
+	}
+
+	.dot {
+		transform-box: fill-box;
+		transform-origin: center;
+		transform: scale(0);
+		opacity: var(--o, 1);
+		transition: transform 460ms var(--ease-expo);
+	}
+
+	.card.is-revealed .dot {
+		transform: scale(1);
+		transition-delay: var(--d, 0ms);
+	}
+
+	.spark-line {
+		stroke-dasharray: 1400;
+		stroke-dashoffset: 1400;
+		transition: stroke-dashoffset 1300ms var(--ease-expo);
+	}
+
+	.card.is-revealed .spark-line {
+		stroke-dashoffset: 0;
+		transition-delay: 140ms;
+	}
+
+	.spark-fill {
+		opacity: 0;
+		transition: opacity 700ms var(--ease-expo);
+	}
+
+	.card.is-revealed .spark-fill {
+		opacity: 1;
+		transition-delay: 860ms;
 	}
 
 	/* leaving: drop the delay so the exit is one gesture */

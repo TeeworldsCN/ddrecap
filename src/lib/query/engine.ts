@@ -53,6 +53,17 @@ export type YearlyData = {
 	gap: [number, number, number, string];
 	/** one finish count per day of the local year, 0-based */
 	day: number[];
+	/** finishes per weekday (Mon first) x local hour: 168 cells */
+	hc: number[];
+	/** busiest day [finishes, dayStart] and when in that day they happened, 0..1 */
+	bd: [number, number];
+	bdl: number[];
+	/** [solo finishes, finishes with a team] */
+	st: [number, number];
+	/** personal bests this year [beaten times, maps improved, first-time maps] */
+	pb: [number, number, number];
+	/** cumulative personal bests, one bucket per week */
+	pbw: number[];
 	/** [graph] point chart */
 	graph_p: number[];
 	/** [graph] type charts */
@@ -602,6 +613,102 @@ ORDER BY Gap DESC LIMIT 1;`,
 		[yearStart, yearEnd]
 	) as [number, number, number, string];
 
+	/** Finishes per weekday x hour, for the clock card */
+	const hourCells = all(
+		`
+SELECT (CAST(strftime('%w', datetime(Timestamp, 'unixepoch', $offset)) AS INTEGER) + 6) % 7 AS WD,
+       CAST(strftime('%H', datetime(Timestamp, 'unixepoch', $offset)) AS INTEGER) AS H,
+       COUNT(*) AS C
+FROM race WHERE Timestamp >= $yearStart AND Timestamp <= $yearEnd GROUP BY WD, H;`,
+		{ $yearStart: yearStart, $yearEnd: yearEnd, $offset: offset }
+	) as [number, number, number][];
+
+	const hc = new Array<number>(7 * 24).fill(0);
+	for (const [wd, h, c] of hourCells) {
+		if (wd >= 0 && wd < 7 && h >= 0 && h < 24) hc[wd * 24 + h] = c;
+	}
+
+	/** The single busiest day of the year, and the shape of that day */
+	const bd = one(
+		`
+SELECT COUNT(*) AS C, min(Timestamp) AS First FROM race
+WHERE Timestamp >= ? AND Timestamp <= ?
+GROUP BY strftime('%Y-%m-%d', datetime(Timestamp, 'unixepoch', $offset))
+ORDER BY C DESC LIMIT 1;`.replace('$offset', `'${offset}'`),
+		[yearStart, yearEnd]
+	) as [number, number];
+
+	let bdl: number[] = [];
+	if (bd) {
+		const start = DateTime.fromSeconds(bd[1], opt).startOf('day');
+		bdl = (
+			all(`SELECT Timestamp FROM race WHERE Timestamp >= ? AND Timestamp < ?;`, [
+				start.toSeconds(),
+				start.plus({ days: 1 }).toSeconds()
+			]) as [number][]
+		).map(([ts]) => {
+			const t = DateTime.fromSeconds(ts, opt);
+			return (t.hour * 60 + t.minute) / 1440;
+		});
+	}
+
+	/** Solo finishes vs finishes shared with a team */
+	const st: [number, number] = [
+		tr - ((one(
+			`SELECT COUNT(DISTINCT ID) FROM teamrace WHERE Timestamp >= ? AND Timestamp <= ?;`,
+			[yearStart, yearEnd]
+		)?.[0] as number) || 0),
+		0
+	];
+	st[1] = tr - st[0];
+
+	/** Personal bests: how often this year beat the player's own record */
+	const pb = one(
+		`
+WITH thisYear AS (
+	SELECT Map, Time, Timestamp FROM race WHERE Timestamp >= ? AND Timestamp <= ?
+),
+before AS (
+	SELECT Map, Time, Timestamp FROM race WHERE Timestamp < ?
+)
+SELECT
+	-- a first finish has no record to beat, so only races on maps that were
+	-- already finished before can count as one
+	(SELECT COUNT(*) FROM thisYear t
+	 WHERE (SELECT min(b.Time) FROM before b WHERE b.Map = t.Map) IS NOT NULL
+	   AND t.Time < (SELECT min(b.Time) FROM before b WHERE b.Map = t.Map)),
+	(SELECT COUNT(*) FROM (
+		SELECT t.Map FROM thisYear t
+		GROUP BY t.Map
+		HAVING (SELECT min(b.Time) FROM before b WHERE b.Map = t.Map) IS NOT NULL
+		   AND min(t.Time) < (SELECT min(b.Time) FROM before b WHERE b.Map = t.Map)
+	)),
+	(SELECT COUNT(*) FROM (
+		SELECT t.Map FROM thisYear t
+		GROUP BY t.Map
+		HAVING (SELECT min(b.Time) FROM before b WHERE b.Map = t.Map) IS NULL
+	));`,
+		[yearStart, yearEnd, yearStart]
+	) as [number, number, number];
+
+	/** cumulative count of those improvements, one bucket per week */
+	const pbEvents = all(
+		`
+SELECT Timestamp FROM race r WHERE r.Timestamp >= ? AND r.Timestamp <= ?
+AND r.Time < (SELECT min(b.Time) FROM race b WHERE b.Map = r.Map AND b.Timestamp < r.Timestamp)
+ORDER BY r.Timestamp;`,
+		[yearStart, yearEnd]
+	) as [number][];
+	const pbw = new Array<number>(53).fill(0);
+	for (const [ts] of pbEvents) {
+		const week = Math.min(
+			52,
+			Math.floor((ts - yearStart) / (7 * 86400))
+		);
+		pbw[week]++;
+	}
+	for (let i = 1; i < pbw.length; i++) pbw[i] += pbw[i - 1];
+
 	/** One bucket per day of the year, in the player's own zone */
 	const dayOfYear = all(
 		`
@@ -642,6 +749,12 @@ FROM race WHERE Timestamp >= $yearStart AND Timestamp <= $yearEnd GROUP BY D;`,
 		bi,
 		gap,
 		day,
+		hc,
+		bd,
+		bdl,
+		st,
+		pb,
+		pbw,
 		graph_fw,
 		graph_lf
 	};
