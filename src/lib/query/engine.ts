@@ -470,7 +470,7 @@ GROUP BY t.ID ORDER BY Num DESC LIMIT 1;`,
 			return releaseDate.year == year;
 		})
 		.filter((map) => {
-			const mappers = map.mapper
+			const mappers = (map.mapper ?? '')
 				.split(',')
 				.flatMap((mapper) => mapper.split('&'))
 				.map((mapper) => mapper.trim());
