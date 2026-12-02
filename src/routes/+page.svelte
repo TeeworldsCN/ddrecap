@@ -16,6 +16,20 @@
 	import { generateCards, type CardData } from '$lib/cards';
 	import { getLocale, setLocale, type Locale } from '$lib/paraglide/runtime.js';
 	import { CURRENT_YEAR } from '$lib/consts';
+	import {
+		beginCard,
+		bell,
+		coin,
+		line as sfxLine,
+		stamp,
+		snow as sfxSnow,
+		ready as sfxReady,
+		click as sfxClick,
+		tick as sfxTick,
+		unlock as unlockSound,
+		loadSoundPreference,
+		setSoundEnabled
+	} from '$lib/sound';
 	import { chart } from '$lib/chart.svelte.js';
 	import { genPose } from '$lib/pose.js';
 	import { SnowWebGL } from '$lib/snow.js';
@@ -55,6 +69,7 @@
 	} | null;
 	let cardReady = $state(false);
 	let currentCard = $state(-1);
+	let soundOn = $state(true);
 	let scrollRoot = $state(null) as HTMLDivElement | null;
 	let showContent = $state(true);
 	let isShareCard = $derived(totalCards && currentCard === totalCards.cards.length - 1);
@@ -148,6 +163,54 @@
 			const targetTop = card.offsetTop - (window.innerHeight - card.clientHeight) / 2;
 			scorllToPos(targetTop, totalTime);
 		}
+	};
+
+	// Every cue a card owns is scheduled the moment it becomes current, with the
+	// same offsets the CSS transitions use, so a badge that lands at 820ms also
+	// *sounds* at 820ms even if the main thread is decoding map art.
+	const cueCard = (index: number, direction: 1 | -1) => {
+		const cards = totalCards?.cards;
+		if (!cards?.[index] || !soundOn) return;
+
+		beginCard(direction);
+		const card = cards[index];
+
+		(card.content ?? [])
+			.filter((item) => item.text)
+			.forEach((item, i) => {
+				const at = 0.18 + i * 0.11;
+				if (item.type === 'b') coin(at);
+				else sfxLine(i, at);
+			});
+
+		(card.titles ?? []).forEach((_, i) => stamp(0.82 + i * 0.24));
+
+		if (card.noBackdrop) sfxSnow(0.05);
+		if (card.format === 'share') bell(0.45);
+	};
+
+	let lastCuedCard = -1;
+	$effect(() => {
+		if (!cardReady || currentCard < 0) return;
+		if (currentCard === lastCuedCard) return;
+		const direction = currentCard >= lastCuedCard ? 1 : -1;
+		lastCuedCard = currentCard;
+		cueCard(currentCard, direction);
+	});
+
+	// the sound switch, restored from the last visit
+	let soundPreferenceRead = false;
+	$effect(() => {
+		if (!browser || soundPreferenceRead) return;
+		soundPreferenceRead = true;
+		soundOn = loadSoundPreference();
+	});
+
+	const toggleSound = () => {
+		unlockSound();
+		soundOn = !soundOn;
+		setSoundEnabled(soundOn);
+		if (soundOn) sfxClick();
 	};
 
 	// the first card gets a longer glide, so the deck arrives instead of jumping
@@ -315,6 +378,8 @@
 		| null = null;
 
 	const startProcess = async () => {
+		unlockSound();
+		sfxClick();
 		const name = data.name;
 		if (!name)
 			return goto(``, {
@@ -353,7 +418,11 @@
 				});
 				queryWorker.onmessage = (e) => {
 					if (e.data.type == 'progress') {
-						loadingProgress = 0.05 + (e.data.progress / 100) * 0.85;
+						const next = 0.05 + (e.data.progress / 100) * 0.85;
+						for (const mark of [0.25, 0.5, 0.75]) {
+							if (loadingProgress < mark && next >= mark) sfxTick();
+						}
+						loadingProgress = next;
 					} else if (e.data.type == 'result') {
 						resolve(e.data.result);
 						loadingProgress = 0.9;
@@ -382,6 +451,7 @@
 				}
 			);
 			loadingProgress = 1;
+			sfxReady();
 		} catch (e) {
 			error = true;
 			console.error(e);
@@ -495,6 +565,8 @@
 			showContent = !showContent;
 
 			if (totalCards && currentCard == totalCards.cards.length - 1) {
+				unlockSound();
+				sfxClick();
 				const text = m.page_share({
 					name: data.name!,
 					year: data.year,
@@ -629,6 +701,8 @@
 
 	/** this is needed to grab user's system timezone and navigate to the timezone specific recap page */
 	const goForName = (name: string) => {
+		unlockSound();
+		sfxClick();
 		try {
 			const timezone = DateTime.local().zoneName;
 			goto(`?y=${data.year}&t=${encodeURIComponent(timezone)}&n=${encodeAsciiURIComponent(name)}`, {
@@ -1305,7 +1379,45 @@
 			</span>
 		</a>
 
-		<div class="glass absolute bottom-0 right-0 z-100 flex items-center gap-4 rounded-tl-2xl py-1.5 pl-4 pr-2">
+		<div class="glass absolute bottom-0 right-0 z-100 flex items-center gap-3 rounded-tl-2xl py-1.5 pl-2 pr-2">
+			<button
+				class="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-white/55 transition-colors duration-200 hover:bg-white/10 hover:text-paper"
+				class:text-gold={soundOn}
+				onclick={toggleSound}
+				aria-pressed={soundOn}
+				aria-label="sound"
+				title="sound"
+			>
+				{#if soundOn}
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						width="17"
+						height="17"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						><path d="M11 5 6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7"
+						/><path d="M18.5 5.5a9 9 0 0 1 0 13" /></svg
+					>
+				{:else}
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						width="17"
+						height="17"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						><path d="M11 5 6 9H3v6h3l5 4z" /><path d="m16 9 5 6" /><path d="m21 9-5 6"
+						/></svg
+					>
+				{/if}
+			</button>
 			<div class="flex flex-col items-start justify-center">
 				<div class="eyebrow text-white/35" style="font-size: 0.55rem">{m.page_timezone()}</div>
 				<div class="num text-[11px] text-white/70">{data.tz ?? DateTime.local().zoneName}</div>
