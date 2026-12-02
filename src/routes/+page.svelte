@@ -179,17 +179,22 @@
 		const card = cards[index];
 		const offset = badgeOffset(index);
 
+		const total = totalCards?.titles.length ?? 0;
+
 		if (card.format === 'share') {
-			// the summary *is* the achievements, so it is voiced with the same cue:
-			// the whole ladder, played back as one run
+			// the summary *is* the achievements, voiced with the same cue: the ladder
+			// from the root, sampled down to 16 notes so a 40-badge recap still
+			// plays a rising run in about a second
 			const all = totalCards?.titles ?? [];
-			// from the root, never from wherever the cards left off: continuing the
-			// global count here started the summary above the ladder and fell back
-			all.slice(0, 12).forEach((_, i) => sfxPress(0.45 + i * 0.085, i));
+			const shown = Math.min(all.length, 16);
+			for (let k = 0; k < shown; k++) {
+				const step = shown === 1 ? 0 : Math.round((k * (all.length - 1)) / (shown - 1));
+				sfxPress(0.45 + k * 0.075, step, all.length);
+			}
 			return;
 		}
 
-		(card.titles ?? []).forEach((_, i) => sfxPress(0.82 + i * 0.24, offset + i));
+		(card.titles ?? []).forEach((_, i) => sfxPress(0.82 + i * 0.24, offset + i, total));
 	};
 
 	let lastCuedCard = -1;

@@ -34,12 +34,17 @@ type Cue = {
 };
 
 /**
- * Achievements climb one semitone at a time, up to an octave, and then hold at
- * the top. It must never wrap: `step % 8` used to send the ninth badge back to
- * the root an octave down, which is heard as a run that is out of order.
+ * The achievement ladder spans a fixed 20 semitones (475Hz to ~1.5kHz) and is
+ * *distributed over however many badges the player actually has* — a recap with
+ * seven badges spreads them across the whole range, one with forty repeats a few
+ * neighbouring steps rather than climbing out of hearing.
+ *
+ * It must never wrap or fall back: `step % 8` used to send the ninth badge to
+ * the root an octave down, and the summary used to open on the top note.
  */
-const LADDER_STEPS = 12;
-const ladderPitch = (step: number) => Math.min(Math.max(step, 0), LADDER_STEPS - 1);
+const LADDER_RANGE = 20;
+const pitchFor = (step: number, total: number) =>
+	total <= 1 ? 0 : Math.round((LADDER_RANGE * Math.min(Math.max(step, 0), total - 1)) / (total - 1));
 
 const CUES = {
 	swipeIn: { kind: 'swish', variant: 'in', trim: 0.7 },
@@ -102,8 +107,10 @@ export function unlock() {
 		// including the achievement ladder, so no badge ever renders on the event
 		queue.unshift({ name: 'swipeIn', semis: 0 }, { name: 'swipeOut', semis: 0 });
 		queue.push({ name: 'tap', semis: 0 });
-		for (let step = 0; step < LADDER_STEPS; step++) {
-			queue.push({ name: 'badge', semis: ladderPitch(step) });
+		// every semitone the ladder can land on, so no badge ever renders on the
+		// event path whatever the player's badge count turns out to be
+		for (let semis = 0; semis <= LADDER_RANGE; semis++) {
+			queue.push({ name: 'badge', semis });
 		}
 		pump();
 	}
@@ -191,11 +198,11 @@ export function beginCard(direction: 1 | -1 = 1) {
 
 export const chip = () => {};
 /**
- * An achievement: one glint, pitched by how many the player has collected so
- * far. Eight steps up the pentatonic, then the next octave.
+ * An achievement: one glint, pitched by its position in the player's own set —
+ * `total` is how many achievements this recap has in all.
  */
-export const press = (at: number, step: number) => {
-	play('badge', at, 1, ladderPitch(step));
+export const press = (at: number, step: number, total: number) => {
+	play('badge', at, 1, pitchFor(step, total));
 };
 export const tap = () => play('tap');
 export const bell = () => {};
@@ -222,7 +229,7 @@ export async function renderKit(): Promise<Record<string, string>> {
 	}
 	// the ends of the achievement ladder, which the player transposes per badge
 	const badge = CUES.badge as Cue;
-	for (let semis = 0; semis < LADDER_STEPS; semis++) {
+	for (let semis = 0; semis <= LADDER_RANGE; semis++) {
 		const rendered = renderSfx(
 			badge.kind,
 			{ ...badge.opts, variant: badge.variant, pitch: (badge.opts?.pitch ?? 0) + semis, seed: 1 },
