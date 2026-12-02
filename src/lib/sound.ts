@@ -211,10 +211,10 @@ export const chip = () => {};
  * An achievement: one glint, pitched by its position in the player's own set —
  * `total` is how many achievements this recap has in all.
  */
-export const press = (at: number, step: number, total: number) => {
+export const press = (at: number, step: number, total: number, gain = 1) => {
 	// steady: the same badge always sounds identical, so swiping back to the
 	// summary replays the same run instead of a different one
-	play('badge', at, 1, pitchFor(step, total), true);
+	play('badge', at, gain, pitchFor(step, total), true);
 };
 export const tap = () => play('tap');
 export const bell = () => {};

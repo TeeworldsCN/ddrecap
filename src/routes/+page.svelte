@@ -204,11 +204,17 @@
 		for (const timer of badgeTimers) clearTimeout(timer);
 		badgeTimers = [];
 	};
-	const scheduleBadge = (index: number, delayMs: number, step: number, total: number) => {
+	const scheduleBadge = (
+		index: number,
+		delayMs: number,
+		step: number,
+		total: number,
+		gain = 1
+	) => {
 		badgeTimers.push(
 			setTimeout(() => {
 				if (!showContent || currentCard !== index) return;
-				sfxPress(0, step, total);
+				sfxPress(0, step, total, gain);
 			}, delayMs)
 		);
 	};
@@ -230,10 +236,13 @@
 			// from the root, sampled down to 16 notes so a 40-badge recap still
 			// plays a rising run in about a second
 			const all = totalCards?.titles ?? [];
+			// Same cue, same pitches as each badge's own popup — but spread out and
+			// quieter per note: seven glints 75ms apart at full level sum into a
+			// chord, which is why it did not sound like the badges it summarises.
 			const shown = Math.min(all.length, 16);
 			for (let k = 0; k < shown; k++) {
 				const step = shown === 1 ? 0 : Math.round((k * (all.length - 1)) / (shown - 1));
-				scheduleBadge(index, 450 + k * 75, step, all.length);
+				scheduleBadge(index, 450 + k * 170, step, all.length, 0.62);
 			}
 			return;
 		}
