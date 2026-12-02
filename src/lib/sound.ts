@@ -158,7 +158,7 @@ function pump() {
 	});
 }
 
-function play(name: CueName, when = 0, gainScale = 1, semis = 0) {
+function play(name: CueName, when = 0, gainScale = 1, semis = 0, steady = false) {
 	if (!enabled || !ctx || !master) return;
 	if (ctx.state !== 'running') void ctx.resume();
 	const key = semis === 0 ? name : `${name}@${semis}`;
@@ -176,14 +176,16 @@ function play(name: CueName, when = 0, gainScale = 1, semis = 0) {
 		buffer.getChannelData(1).set(rendered.R);
 		buffers.set(key, [buffer]);
 		// a transposed take is rendered on demand and kept, not queued
-		return play(name, when, gainScale, semis);
+		return play(name, when, gainScale, semis, steady);
 	}
 
 	const cue = CUES[name] as Cue;
-	const buffer = takes[take++ % takes.length];
+	// a badge is part of a melody, so it must be the same take at the same pitch
+	// every time it plays: no take rotation and no rate jitter
+	const buffer = steady ? takes[0] : takes[take++ % takes.length];
 	const src = ctx.createBufferSource();
 	src.buffer = buffer;
-	src.playbackRate.value = 1 + (Math.random() * 2 - 1) * 0.012;
+	src.playbackRate.value = steady ? 1 : 1 + (Math.random() * 2 - 1) * 0.012;
 
 	const gain = ctx.createGain();
 	gain.gain.value = (cue.trim ?? 1) * gainScale;
@@ -210,7 +212,9 @@ export const chip = () => {};
  * `total` is how many achievements this recap has in all.
  */
 export const press = (at: number, step: number, total: number) => {
-	play('badge', at, 1, pitchFor(step, total));
+	// steady: the same badge always sounds identical, so swiping back to the
+	// summary replays the same run instead of a different one
+	play('badge', at, 1, pitchFor(step, total), true);
 };
 export const tap = () => play('tap');
 export const bell = () => {};
