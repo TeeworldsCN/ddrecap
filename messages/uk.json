@@ -166,7 +166,7 @@
 	"page_continue": "↓ Прокрутіть, щоб продовжити ↓",
 	"page_continue_mobile": "↓ Свайп вгору, щоб продовжити ↓",
 	"page_database_time": "Дані актуальні на: {date}",
-	"page_ddnet_recap": "Підсумки року в DDNet",
+	"page_ddnet_recap": "Підсумки {year} року в DDNet",
 	"page_ddnet_recap_desc": "Перегляньте свої підсумки {year} року в DDNet",
 	"page_ddnet_recap_for": "Підсумки {year} року в DDNet для {player}",
 	"page_donate": "Почастуйте кавою",

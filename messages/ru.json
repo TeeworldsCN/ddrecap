@@ -157,7 +157,7 @@
 	"page_continue": "↓ Прокрутите, чтобы продолжить ↓",
 	"page_continue_mobile": "↓ Свайп вверх, чтобы продолжить ↓",
 	"page_database_time": "Данные актуальны на: {date}",
-	"page_ddnet_recap": "Итоги года в DDNet",
+	"page_ddnet_recap": "Итоги {year} года в DDNet",
 	"page_ddnet_recap_desc": "Посмотрите свои итоги {year} года в DDNet",
 	"page_ddnet_recap_for": "Итоги {year} года в DDNet для {player}",
 	"page_donate": "Угостите кофе",

@@ -726,8 +726,16 @@
 		}
 	};
 
-	// the recap title with the year split out, whatever order the locale puts them in
+	// The recap title with the year split out, whatever order the locale puts it
+	// in. Only CJK titles get the two-block treatment: they have no word
+	// boundaries, so the suffix has to be kept whole. Everywhere else the plain
+	// string wraps on spaces the way the language expects, and forcing nowrap
+	// there just overflows the box ("Recapitulação DDNet 2026" on a phone).
+	const CJK = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
 	const recapTitleParts = $derived(m.page_ddnet_recap({ year: data.year }).split(String(data.year)));
+	const recapTitleNeedsCjkWrap = $derived(
+		recapTitleParts.length > 1 && CJK.test(m.page_ddnet_recap({ year: data.year }))
+	);
 
 	// Mobile firefox have layout issues when absolute is layouted before an element is layouted.
 	// This is a hack to force layouting the element and then add the class to make it absolute.
@@ -1201,7 +1209,10 @@
 				<h1
 					class="text-[clamp(2.5rem,11vw,4.25rem)] font-semibold leading-[0.9] tracking-[-0.045em]"
 				>
-					{#if recapTitleParts.length > 1}
+					{#if recapTitleParts.length === 1}
+						<!-- a locale that names the year in another way, or not at all -->
+						{recapTitleParts[0]}
+					{:else if recapTitleNeedsCjkWrap}
 						<!-- "DDNet 2026" and "年度总结" are separate blocks: Chinese and
 						     Japanese have no word boundaries, so a free wrap splits the
 						     suffix mid-word ("年度总" / "结"). Each half stays whole and
@@ -1216,7 +1227,10 @@
 							>{recapTitleParts.slice(1).join(String(data.year))}</span
 						>
 					{:else}
-						{recapTitleParts[0]}
+						{recapTitleParts[0]}<span
+							class="num font-extrabold text-gold [text-shadow:0_0.06em_0_#a98a00,0_0_0.5em_#fdd30044]"
+							>{data.year}</span
+						>{recapTitleParts.slice(1).join(String(data.year))}
 					{/if}
 				</h1>
 				<div class="mt-5 mb-1 h-px w-full bg-white/12"></div>
