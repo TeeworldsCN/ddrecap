@@ -876,8 +876,7 @@ const generateCardsInternal = async (
 				{ type: 't', text: m.card_comeback_verse_1() },
 				{ type: 'b', text: m.unit_days({ count: days }), bg: '#fdd300', color: '#000', rotation: -3 },
 				{ type: 't', text: m.card_comeback_verse_2({ date: date(new Date(d.gap[2] * 1000), tz, locale) }) },
-				{ type: 't', text: m.card_comeback_verse_3({ map: escapeHTML(d.gap[3]) }) },
-				{ type: 't', text: m.card_comeback_verse_4() }
+				{ type: 't', text: m.card_comeback_verse_3({ map: escapeHTML(d.gap[3]) }) }
 			],
 			background: bgMap(d.gap[3]),
 			mapper: mapFormat(d.gap[3])
