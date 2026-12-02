@@ -169,7 +169,7 @@ const generateCardsInternal = async (
 ) => {
 	const getMapper = (name: string) => maps?.find((map) => map.name == name)?.mapper || '[REDACTED]';
 	const mapHasBonus = (name: string) =>
-		maps?.find((map) => map.name == name)?.tiles.includes('BONUS');
+		maps?.find((map) => map.name == name)?.tiles?.includes('BONUS');
 	const bgMap = (name: string) =>
 		maps?.find((map) => map.name == name)?.thumbnail || '/assets/yearly/bif.png';
 
