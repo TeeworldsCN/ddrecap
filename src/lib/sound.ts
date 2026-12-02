@@ -61,6 +61,7 @@ const TAKES = 2;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let bus: GainNode | null = null;
 const buffers = new Map<string, AudioBuffer[]>();
 type Job = { name: CueName; semis: number };
 const queue: Job[] = [];
@@ -189,11 +190,21 @@ function play(name: CueName, when = 0, gainScale = 1, semis = 0, steady = false)
 
 	const gain = ctx.createGain();
 	gain.gain.value = (cue.trim ?? 1) * gainScale;
-	src.connect(gain).connect(master);
+	src.connect(gain).connect(bus ?? master);
 	src.start(ctx.currentTime + when);
 }
 
 /* --------------------------------------------------------- page-facing API */
+
+/** drop whatever is still queued for the card that is leaving */
+export function killBatch() {
+	if (bus && ctx) {
+		const dying = bus;
+		dying.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+		setTimeout(() => dying.disconnect(), 600);
+	}
+	bus = null;
+}
 
 /** the generate button: a press you can feel, not a tick */
 export const generate = () => play('generate');
@@ -203,6 +214,11 @@ export const enterDeck = () => play('enter');
 
 /** the deck moved: just the air of the slide, no landing pop under it */
 export function beginCard(direction: 1 | -1 = 1) {
+	if (ctx && master) {
+		killBatch();
+		bus = ctx.createGain();
+		bus.connect(master);
+	}
 	play(direction > 0 ? 'swipeIn' : 'swipeOut', 0);
 }
 
@@ -228,7 +244,6 @@ export const ready = () => {};
 export const click = tap;
 export const tick = () => {};
 export const settle = () => {};
-export const killBatch = () => {};
 
 /* ------------------------------------------------------------- dev harness */
 

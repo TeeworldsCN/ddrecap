@@ -24,7 +24,8 @@
 		enterDeck as sfxEnterDeck,
 		unlock as unlockSound,
 		loadSoundPreference,
-		setSoundEnabled
+		setSoundEnabled,
+		killBatch
 	} from '$lib/sound';
 	import { chart } from '$lib/chart.svelte.js';
 	import { genPose } from '$lib/pose.js';
@@ -196,34 +197,24 @@
 		return n;
 	};
 
+	/** tag/medal arrival delays: the CSS uses these for --d, and the cue sheet uses
+	 *  them for the sound, so a badge cannot sound later than it appears */
+	const TAG_STAGGER = { base: 820, step: 240 };
+	const MEDAL_STAGGER = { base: 380, step: 110 };
+
 	/* Badge sounds are scheduled with timers that re-check the deck when they
 	   fire: a badge only sounds if its own animation actually started. Rapid
 	   swiping used to leave a trail of glints for badges that never appeared. */
-	let badgeTimers: ReturnType<typeof setTimeout>[] = [];
-	const clearBadgeTimers = () => {
-		for (const timer of badgeTimers) clearTimeout(timer);
-		badgeTimers = [];
-	};
-	const scheduleBadge = (
-		index: number,
-		delayMs: number,
-		step: number,
-		total: number,
-		gain = 1
-	) => {
-		badgeTimers.push(
-			setTimeout(() => {
-				if (!showContent || currentCard !== index) return;
-				sfxPress(0, step, total, gain);
-			}, delayMs)
-		);
+	const scheduleBadge = (delayMs: number, step: number, total: number, gain = 1) => {
+		// scheduled on the audio clock (sample accurate) instead of a timer; the
+		// card's sound bus is faded when the deck moves, so a swipe still cancels it
+		sfxPress(delayMs / 1000, step, total, gain);
 	};
 
 	const cueCard = (index: number) => {
 		const cards = totalCards?.cards;
 		if (!cards?.[index] || !soundOn) return;
 
-		clearBadgeTimers();
 		if (introOnDeck) introOnDeck = false;
 		else beginCard();
 		const card = cards[index];
@@ -242,13 +233,13 @@
 			const shown = Math.min(all.length, 16);
 			for (let k = 0; k < shown; k++) {
 				const step = shown === 1 ? 0 : Math.round((k * (all.length - 1)) / (shown - 1));
-				scheduleBadge(index, 450 + k * 170, step, all.length, 0.62);
+				scheduleBadge(MEDAL_STAGGER.base + k * MEDAL_STAGGER.step, step, all.length, 0.62);
 			}
 			return;
 		}
 
 		(card.titles ?? []).forEach((_, i) =>
-			scheduleBadge(index, 820 + i * 240, offset + i, total)
+			scheduleBadge(TAG_STAGGER.base + i * TAG_STAGGER.step, offset + i, total)
 		);
 	};
 
@@ -639,6 +630,7 @@
 			}
 		} else {
 			showContent = !showContent;
+			if (!showContent) killBatch();
 
 			if (totalCards && currentCard == totalCards.cards.length - 1) {
 				unlockSound();
@@ -958,7 +950,7 @@
 				{#each card.titles as title, i}
 					<div
 						class="badge-in flex items-center gap-[0.42em] rounded-[0.34em] bg-[#0b0f16]/88 px-[0.75em] py-[0.3em] text-center text-[1em] font-semibold tracking-wide whitespace-nowrap text-white"
-						style:--d="{820 + i * 240}ms"
+						style:--d="{TAG_STAGGER.base + i * TAG_STAGGER.step}ms"
 						style="box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 1px color-mix(in oklab, {title.bg} 55%, transparent), 0 0.35em 0.9em -0.35em rgba(0, 0, 0, 0.9);"
 					>
 						<span
@@ -1119,7 +1111,7 @@
 							{@const hue = title.bg || '#fdd300'}
 							<span
 								class="badge-in flex items-center gap-[0.45em] rounded-[0.32em] bg-[#0b0f16]/88 px-[0.65em] py-[0.24em] font-semibold whitespace-nowrap text-white"
-								style:--d="{380 + i * 110}ms"
+								style:--d="{MEDAL_STAGGER.base + i * MEDAL_STAGGER.step}ms"
 								style="box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 0 1px color-mix(in oklab, {hue} 45%, transparent), 0 0.3em 0.8em -0.3em rgba(0,0,0,0.8);"
 							>
 								<span
