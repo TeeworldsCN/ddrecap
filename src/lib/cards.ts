@@ -49,6 +49,8 @@ export type CardItem = CardTextItem | CardBannerItem;
 type Skin = { n?: string; b?: number; f?: number };
 
 export interface CardData {
+	/** DDNet's colour for this map's difficulty: tints the room behind the deck */
+	tint?: string;
 	border?: string;
 	titles?: { bg: string; color: string; text: string }[];
 	content?: CardItem[];
@@ -1945,6 +1947,32 @@ const generateCardsInternal = async (
 
 	if (allTitles.filter((t) => !t.exclude).length == 0) {
 		allTitles.push({ bg: '#8338ec', color: '#fff', text: m.title_unnamed_hero() });
+	}
+
+	// Each slide takes its map's difficulty and therefore DDNet's own colour for
+	// it, so the room behind the deck changes hue as the recap moves from a
+	// Novice map to a Brutal one. Read off the mapper caption, which every
+	// map-backed card already carries.
+	const typeTint: Record<string, string> = {
+		Novice: 'rgb(59 165 93 / 0.26)',
+		Moderate: 'rgb(59 130 246 / 0.26)',
+		Brutal: 'rgb(249 115 22 / 0.24)',
+		Insane: 'rgb(168 85 247 / 0.24)',
+		Solo: 'rgb(20 184 166 / 0.22)',
+		Dummy: 'rgb(148 163 184 / 0.21)',
+		Oldschool: 'rgb(253 211 0 / 0.21)',
+		DDmaX: 'rgb(100 116 139 / 0.22)',
+		Race: 'rgb(56 189 248 / 0.22)',
+		Fun: 'rgb(244 114 182 / 0.22)',
+		Event: 'rgb(239 68 68 / 0.22)'
+	};
+
+	const typeByName = new Map((maps ?? []).map((entry) => [entry.name, entry.type]));
+	for (const card of cards) {
+		const plain = (card.mapper ?? '').replace(/<[^>]*>/g, '');
+		const name = plain.split(' by ')[0].trim();
+		const type = typeByName.get(name)?.split('.')[0];
+		if (type && typeTint[type]) card.tint = typeTint[type];
 	}
 
 	return {

@@ -20,6 +20,8 @@
 		beginCard,
 		press as sfxPress,
 		click as sfxClick,
+		generate as sfxGenerate,
+		enterDeck as sfxEnterDeck,
 		unlock as unlockSound,
 		loadSoundPreference,
 		setSoundEnabled
@@ -68,6 +70,27 @@
 	let showContent = $state(true);
 	/** true once the intro glide has finished: the copy only assembles after that */
 	let deckRevealed = $state(false);
+
+	/* The room takes the colour of the map on screen: cards carry their
+	   difficulty tint, and two layers crossfade so a change never cuts. */
+	let tintA = $state<string | null>(null);
+	let tintB = $state<string | null>(null);
+	let tintOnA = $state(true);
+	let lastTint = '';
+
+	$effect(() => {
+		if (!browser || currentCard < 0) return;
+		const tint = totalCards?.cards[currentCard]?.tint ?? '';
+		if (tint === lastTint) return;
+		lastTint = tint;
+		if (tintOnA) {
+			tintB = tint || null;
+			tintOnA = false;
+		} else {
+			tintA = tint || null;
+			tintOnA = true;
+		}
+	});
 	let isShareCard = $derived(totalCards && currentCard === totalCards.cards.length - 1);
 
 	let referenceScrollTop = 0;
@@ -177,7 +200,8 @@
 		const cards = totalCards?.cards;
 		if (!cards?.[index] || !soundOn) return;
 
-		beginCard();
+		if (introOnDeck) introOnDeck = false;
+		else beginCard();
 		const card = cards[index];
 		const offset = badgeOffset(index);
 
@@ -198,6 +222,9 @@
 
 		(card.titles ?? []).forEach((_, i) => sfxPress(0.82 + i * 0.24, offset + i, total));
 	};
+
+	// the entry whoosh already covers the intro card's movement
+	let introOnDeck = false;
 
 	let lastCuedCard = -1;
 	$effect(() => {
@@ -398,7 +425,7 @@
 
 	const startProcess = async () => {
 		unlockSound();
-		sfxClick();
+		sfxGenerate();
 		const name = data.name;
 		if (!name)
 			return goto(``, {
@@ -495,7 +522,9 @@
 		// read as a card assembling mid-air. Input stays locked until it lands.
 		showContent = true;
 		deckRevealed = false;
+		introOnDeck = true;
 		currentCard = 0;
+		sfxEnterDeck();
 		await timeout(1780);
 		deckRevealed = true;
 		startAnimation = false;
@@ -1137,6 +1166,14 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 {#key pageKey}
 	<div class="fixed top-0 right-0 bottom-0 left-0 overflow-hidden">
+		<div class="ambient" aria-hidden="true">
+			<div class="ambient-glow ambient-glow-a"></div>
+			<div class="ambient-glow ambient-glow-b"></div>
+			<div class="ambient-grid"></div>
+			<div class="ambient-tint" style:--tint={tintA} style:opacity={tintOnA ? 1 : 0}></div>
+			<div class="ambient-tint" style:--tint={tintB} style:opacity={tintOnA ? 0 : 1}></div>
+			<div class="ambient-grain"></div>
+		</div>
 		<!-- Snow canvas layer -->
 		<canvas bind:this={snowCanvas} class="fixed top-0 left-0 w-full h-full pointer-events-none z-15"
 		></canvas>
@@ -1210,7 +1247,7 @@
 		</div>
 		{#if !totalCards || !cardReady || error}
 	<div
-		class="absolute inset-0 z-50 flex flex-col bg-ink px-6 pt-6 pb-8 text-paper"
+		class="absolute inset-0 z-50 flex flex-col bg-ink/92 px-6 pt-6 pb-8 text-paper"
 		out:fade
 		in:fade
 	>
@@ -1610,7 +1647,7 @@
 		background: linear-gradient(
 			100deg,
 			transparent 20%,
-			rgb(255 255 255 / 0.28) 48%,
+			rgb(255 255 255 / 0.36) 48%,
 			rgb(255 245 200 / 0.5) 52%,
 			transparent 78%
 		);
