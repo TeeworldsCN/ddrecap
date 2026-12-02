@@ -3,7 +3,7 @@
 	import { afterNavigate, goto, replaceState } from '$app/navigation';
 	import { encodeAsciiURIComponent } from '$lib/link';
 	import { fade, slide } from 'svelte/transition';
-	import { datetime, uaIsMobile } from '$lib/helpers';
+	import { uaIsMobile } from '$lib/helpers';
 	import * as qrcode from 'qrcode';
 	import { encodeBase64Url } from '$lib/base64url';
 	import { page } from '$app/state';
@@ -60,6 +60,15 @@
 	let isShareCard = $derived(totalCards && currentCard === totalCards.cards.length - 1);
 
 	let referenceScrollTop = 0;
+	// The deck used to be moved by writing `top` every frame, which re-lays out
+	// the whole column (twenty cards) sixty times a second. A translate does the
+	// same thing on the compositor, and layout stays where it was — every
+	// offsetTop call in here keeps working.
+	let deckY = 0;
+	const setDeckY = (y: number) => {
+		deckY = y;
+		if (scrollRoot) scrollRoot.style.transform = `translate3d(0, ${y}px, 0)`;
+	};
 	let scrollVersion = 0;
 
 	let error = $state(false);
@@ -111,8 +120,7 @@
 			let start = Date.now();
 			let end = start + totalTime;
 
-			const _scrollRoot = scrollRoot;
-			const startTop = parseFloat(_scrollRoot.style.top) || 0;
+			const startTop = deckY;
 
 			scrollVersion++;
 			const version = scrollVersion;
@@ -122,11 +130,11 @@
 				if (time < end) {
 					const progress = easing((time - start) / (end - start));
 					const currentTop = startTop + (targetTop - startTop) * progress;
-					_scrollRoot.style.top = `${currentTop}px`;
+					setDeckY(currentTop);
 					referenceScrollTop = -currentTop; // Invert to maintain positive reference
 					requestAnimationFrame(update);
 				} else {
-					_scrollRoot.style.top = `${targetTop}px`;
+					setDeckY(targetTop);
 					referenceScrollTop = -targetTop; // Invert to maintain positive reference
 				}
 			};
@@ -393,7 +401,7 @@
 
 		// Initialize scrollRoot position at the bottom
 		if (scrollRoot && scrollRoot.scrollHeight > 0) {
-			scrollRoot.style.top = `${-scrollRoot.scrollHeight}px`;
+			setDeckY(-scrollRoot.scrollHeight);
 			referenceScrollTop = scrollRoot.scrollHeight;
 		}
 
@@ -419,7 +427,7 @@
 
 		// Reset scrollRoot position
 		if (scrollRoot) {
-			scrollRoot.style.top = '0px';
+			setDeckY(0);
 		}
 	});
 
@@ -447,7 +455,7 @@
 
 		const delta = dragStart - ev.clientY;
 		if (scrollRoot)
-			scrollRoot.style.top = `${-referenceScrollTop - Math.sign(delta) * Math.pow(Math.abs(delta), 0.5) * 3}px`;
+			setDeckY(-referenceScrollTop - Math.sign(delta) * Math.pow(Math.abs(delta), 0.5) * 3);
 	};
 
 	const updateCardDelta = (delta: number) => {
@@ -542,12 +550,12 @@
 		if (currentCard == current) {
 			// make a overscroll animation
 			if (scrollRoot) {
-				scrollRoot.style.transition = 'top 0.1s ease-out';
-				scrollRoot.style.top = `${-(referenceScrollTop - delta)}px`;
+				scrollRoot.style.transition = 'transform 0.1s ease-out';
+				setDeckY(-(referenceScrollTop - delta));
 				overscrollAnimationTimer = setTimeout(() => {
 					overscrollAnimationTimer = null;
 					if (scrollRoot) {
-						scrollRoot.style.top = `${-referenceScrollTop}px`;
+						setDeckY(-referenceScrollTop);
 						setTimeout(() => {
 							if (scrollRoot) {
 								scrollRoot.style.transition = '';
@@ -592,9 +600,9 @@
 		// after review data is loaded and rendered. scroll to the bottom
 		if (scrollRoot && scrollRoot.scrollHeight > 0) {
 			// Initialize position if not already set
-			if (!scrollRoot.style.top || scrollRoot.style.top === '0px') {
+			if (deckY === 0) {
 				// scroll to bottom
-				scrollRoot.style.top = `${-scrollRoot.scrollHeight}px`;
+				setDeckY(-scrollRoot.scrollHeight);
 				referenceScrollTop = scrollRoot.scrollHeight;
 			}
 		}
@@ -782,19 +790,20 @@
 				></div>
 			{/if}
 			{@render format(id, card)}
+			<div class="card-sheen pointer-events-none absolute inset-0"></div>
 		</div>
 		{#if card.titles}
 			<div
-				class="absolute -bottom-[4.5%] left-[4%] right-[4%] z-10 flex flex-row flex-wrap justify-center gap-[1%] text-[0.5em]"
+				class="absolute -bottom-[6%] left-[2%] right-[2%] z-10 flex flex-row flex-wrap justify-center gap-[1%] text-[0.5em]"
 			>
 				{#each card.titles as title, i}
 					<div
-						class="badge-in flex items-center gap-[0.4em] rounded-[0.32em] bg-[#0b0f16]/88 px-[0.75em] py-[0.3em] text-center text-[0.55em] font-semibold tracking-wide whitespace-nowrap text-white"
+						class="badge-in flex items-center gap-[0.42em] rounded-[0.34em] bg-[#0b0f16]/88 px-[0.75em] py-[0.3em] text-center text-[1em] font-semibold tracking-wide whitespace-nowrap text-white"
 						style:--d="{820 + i * 240}ms"
 						style="box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 1px color-mix(in oklab, {title.bg} 55%, transparent), 0 0.35em 0.9em -0.35em rgba(0, 0, 0, 0.9);"
 					>
 						<span
-							class="grid h-[1.05em] w-[1.05em] shrink-0 place-items-center rounded-full text-[0.62em] text-[#0b0f16]"
+							class="grid h-[1.15em] w-[1.15em] shrink-0 place-items-center rounded-full text-[0.66em] text-[#0b0f16]"
 							style="background: linear-gradient(180deg, color-mix(in oklab, {title.bg} 88%, white) 0%, {title.bg} 55%, color-mix(in oklab, {title.bg} 78%, black) 100%); box-shadow: 0 0 0.55em color-mix(in oklab, {title.bg} 55%, transparent);"
 						>
 							<svg
@@ -1040,7 +1049,7 @@
 		>
 			<div
 				bind:this={scrollRoot}
-				class="scrollbar-hide pointer-events-none h-full w-full flex-col gap-1 fixed"
+				class="deck scrollbar-hide pointer-events-none h-full w-full flex-col gap-1 fixed"
 				style="top: 0px; left: 0; right: 0;"
 			>
 				{#if totalCards}
@@ -1217,17 +1226,6 @@
 						>
 							{m.page_go()}
 						</button>
-						<p class="num text-[11px] leading-relaxed text-white/25">
-							{m.page_database_time({
-								date: browser
-									? datetime(
-											new Date(data.databaseTime * 1000),
-											data.tz ?? DateTime.local().zoneName,
-											getLocale()
-										)
-									: ''
-							})}
-						</p>
 					</div>
 				{/if}
 			</div>
@@ -1392,10 +1390,10 @@
 	   ------------------------------------------------------------------ */
 	.card {
 		--tilt: 0deg;
-		transform-origin: 50% 62%;
+		transform-origin: 50% 60%;
 		transition:
-			transform 1000ms cubic-bezier(0.2, 1, 0.28, 1),
-			opacity 680ms var(--ease-expo);
+			transform 900ms cubic-bezier(0.2, 1, 0.28, 1),
+			opacity 600ms var(--ease-expo);
 	}
 
 	.card.near {
@@ -1407,19 +1405,75 @@
 	.card.is-current {
 		transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
 		opacity: 1;
-		transition-timing-function: cubic-bezier(0.16, 1.22, 0.3, 1);
+		transition-timing-function: cubic-bezier(0.16, 1.25, 0.3, 1);
 	}
 
-	/* above the fold: leans back and to one side, shrinks, fades */
+	/* above the fold: thrown up and away, tipped over, smaller */
 	.card.is-past {
-		transform: translate3d(-3%, -7%, 0) rotate(calc(var(--tilt) * -1.35)) scale(0.84);
-		opacity: 0.12;
+		transform: translate3d(-2%, -18%, 0) rotate(calc(var(--tilt) * -1.4)) scale(0.82);
+		opacity: 0.14;
 	}
 
-	/* below the fold: mirrored, and a touch tighter, because it is coming */
+	/* below the fold: the next one waits, small and tipped the other way */
 	.card.is-future {
-		transform: translate3d(3%, 7%, 0) rotate(calc(var(--tilt) * 1.35)) scale(0.88);
-		opacity: 0.12;
+		transform: translate3d(2%, 18%, 0) rotate(calc(var(--tilt) * 1.4)) scale(0.86);
+		opacity: 0.14;
+	}
+
+	.card.is-current .card-format::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		border: 2px solid var(--color-gold);
+		opacity: 0;
+		pointer-events: none;
+		animation: card-flash 900ms var(--ease-expo) 80ms 1 both;
+	}
+
+	@keyframes card-flash {
+		0% {
+			opacity: 0;
+			transform: scale(0.99);
+		}
+		18% {
+			opacity: 0.85;
+		}
+		100% {
+			opacity: 0;
+			transform: scale(1.02);
+		}
+	}
+
+	/* one sweep of light as the card lands */
+	.card-sheen {
+		background: linear-gradient(
+			100deg,
+			transparent 20%,
+			rgb(255 255 255 / 0.28) 48%,
+			rgb(255 245 200 / 0.5) 52%,
+			transparent 78%
+		);
+		opacity: 0;
+		transform: translateX(-130%) skewX(-12deg);
+	}
+
+	.card.is-current .card-sheen {
+		animation: card-sheen 1100ms var(--ease-expo) 120ms 1 both;
+	}
+
+	@keyframes card-sheen {
+		0% {
+			opacity: 0;
+			transform: translateX(-130%) skewX(-12deg);
+		}
+		22% {
+			opacity: 0.9;
+		}
+		100% {
+			opacity: 0;
+			transform: translateX(130%) skewX(-12deg);
+		}
 	}
 
 	/* the art drifts against the card, so the panel and its map are not one
@@ -1429,11 +1483,11 @@
 	}
 
 	.card.is-past .card-bg {
-		transform: translate3d(0, -8%, 0) scale(1.14);
+		transform: translate3d(0, -10%, 0) scale(1.16);
 	}
 
 	.card.is-future .card-bg {
-		transform: translate3d(0, 8%, 0) scale(1.14);
+		transform: translate3d(0, 10%, 0) scale(1.16);
 	}
 
 	.card.is-current .card-bg {
@@ -1466,12 +1520,37 @@
 	   late, one at a time, with a little overshoot, the way a badge is pressed
 	   onto a card rather than faded in with the rest */
 	.badge-in {
+		position: relative;
 		opacity: 0;
 		transform: translate3d(0, 0.45em, 0) scale(0.8) rotate(-7deg);
 		transition:
 			opacity 380ms var(--ease-expo),
 			transform 620ms cubic-bezier(0.34, 1.56, 0.64, 1);
 		transition-delay: var(--d, 0ms);
+	}
+
+	.badge-in::after {
+		content: '';
+		position: absolute;
+		inset: -0.25em;
+		border-radius: inherit;
+		border: 1px solid var(--color-gold);
+		opacity: 0;
+	}
+
+	.card.is-current .badge-in::after {
+		animation: badge-ring 900ms ease-out var(--d, 0ms) 1 both;
+	}
+
+	@keyframes badge-ring {
+		0% {
+			opacity: 0.85;
+			transform: scale(0.82);
+		}
+		100% {
+			opacity: 0;
+			transform: scale(1.4);
+		}
 	}
 
 	.card.is-current .badge-in {
@@ -1517,20 +1596,22 @@
 		.card,
 		.card-bg,
 		.stagger,
-		.tee-in {
+		.tee-in,
+		.card-format {
 			transition-duration: 1ms;
 			transition-delay: 0ms;
+		}
+
+		.card.is-current .card-sheen,
+		.card.is-current .badge-in::after,
+		.card.is-current .card-format::after {
+			animation: none;
 		}
 	}
 
 	.card-format {
-		transition:
-			box-shadow 0.8s var(--ease-expo),
-			transform 0.8s var(--ease-expo);
-		box-shadow: 0 1.5rem 3.5rem -1.5rem rgb(0 0 0 / 0.85);
-	}
-
-	.card-format.card-active {
-		box-shadow: 0 2rem 4rem -1.25rem rgb(0 0 0 / 0.95);
+		/* one static shadow: a transition here repaints a 500px blur every
+		   frame, which is what made the deck feel heavy */
+		box-shadow: 0 1.2rem 2.6rem -1.2rem rgb(0 0 0 / 0.9);
 	}
 </style>
