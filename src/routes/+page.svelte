@@ -1127,10 +1127,23 @@
 				<h1
 					class="text-[clamp(2.5rem,11vw,4.25rem)] font-semibold leading-[0.9] tracking-[-0.045em]"
 				>
-					{recapTitleParts[0]}{#if recapTitleParts.length > 1}<span
-							class="num font-extrabold text-gold [text-shadow:0_0.06em_0_#a98a00,0_0_0.5em_#fdd30044]"
-							>{data.year}</span
-						>{recapTitleParts.slice(1).join(String(data.year))}{/if}
+					{#if recapTitleParts.length > 1}
+						<!-- "DDNet 2026" and "年度总结" are separate blocks: Chinese and
+						     Japanese have no word boundaries, so a free wrap splits the
+						     suffix mid-word ("年度总" / "结"). Each half stays whole and
+						     the line breaks between them. -->
+						<span class="inline-block whitespace-nowrap"
+							>{recapTitleParts[0]}<span
+								class="num font-extrabold text-gold [text-shadow:0_0.06em_0_#a98a00,0_0_0.5em_#fdd30044]"
+								>{data.year}</span
+							></span
+						>
+						<span class="inline-block whitespace-nowrap"
+							>{recapTitleParts.slice(1).join(String(data.year))}</span
+						>
+					{:else}
+						{recapTitleParts[0]}
+					{/if}
 				</h1>
 				<div class="mt-5 mb-1 h-px w-full bg-white/12"></div>
 
