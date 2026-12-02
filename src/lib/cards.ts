@@ -629,10 +629,6 @@ const generateCardsInternal = async (
 					text: m.card_returning_voyage_verse_5(),
 					rotation: -4
 				},
-				{
-					type: 't',
-					text: m.card_returning_voyage_verse_6()
-				}
 			],
 			background: '/assets/yearly/castle-echos.png',
 			mapper: mapFormat('Castle Echos')
@@ -689,10 +685,6 @@ const generateCardsInternal = async (
 					color: '#000',
 					rotation: 4
 				},
-				{
-					type: 't',
-					text: m.card_first_finish_verse_4()
-				}
 			],
 			background: '/assets/yearly/r.png',
 			mapper: mapFormat('Romantic')
@@ -1046,10 +1038,6 @@ const generateCardsInternal = async (
 					color: '#000',
 					text: `<div style="font-size: 0.75em">${durationFull(d.rt, locale, m)}</div>`
 				},
-				{
-					type: 't',
-					text: m.card_runtime_verse_2()
-				}
 			],
 			background: '/assets/yearly/wr.png',
 			mapper: mapFormat('Withered Rose')
@@ -1150,10 +1138,6 @@ const generateCardsInternal = async (
 					text: `${Math.round((d.ymf[1] / d.ymf[0]) * 100)}%`,
 					rotation: -4
 				},
-				{
-					type: 't',
-					text: m.card_new_map_verse_3()
-				}
 			],
 			background: '/assets/yearly/p9.png',
 			mapper: mapFormat('Planet 9')
@@ -1857,10 +1841,6 @@ const generateCardsInternal = async (
 					text: Math.round((d.bi[2] / (d.bi[1] + d.bi[2])) * 1000) / 10 + '%',
 					rotation: -3
 				},
-				{
-					type: 't',
-					text: m.card_biggest_improvement_verse_4()
-				}
 			],
 			background: '/assets/yearly/nn.png',
 			mapper: mapFormat('Not Novice')

@@ -3,7 +3,6 @@
 	"card_biggest_improvement_verse_1": "{date} osiągnąłeś/osiągnęłaś swój największy postęp z tym rekordem",
 	"card_biggest_improvement_verse_2": "bijąc swój poprzedni rekord <span class=\"font-semibold text-orange-400\">{time}</span> ustanowiony {date}",
 	"card_biggest_improvement_verse_3": "Osiągając poprawę o",
-	"card_biggest_improvement_verse_4": "",
 	"card_chart_completion": "i wskaźnik ukończenia",
 	"card_chart_points": "Twój trend punktowy w {year} roku",
 	"card_chart_top_maps": "Twoje 5 najczęściej ukończonych map w {year} roku",
@@ -53,7 +52,6 @@
 	"card_first_finish_verse_1": "Pamiętasz? O godzinie",
 	"card_first_finish_verse_2": "przekroczyłeś/przekroczyłaś linię mety na mapie <span class=\"font-semibold text-orange-400\">{map}</span>",
 	"card_first_finish_verse_3": "To było Twoje pierwsze ukończenie w ogóle. Oznacza to, że jesteś w DDNet od",
-	"card_first_finish_verse_4": "",
 	"card_level_designer_verse_1": "W tym roku tchnąłeś/tchnęłaś życie w",
 	"card_level_designer_verse_2": "Twoje dzieła to m.in.: {maps}",
 	"card_level_designer_verse_3": "Dziękujemy za Twój wkład",
@@ -111,7 +109,6 @@
 		}
 	],
 	"card_new_map_verse_2": "Oznacza to, że osiągnąłeś/osiągnęłaś wskaźnik ukończenia na poziomie",
-	"card_new_map_verse_3": "",
 	"card_new_map_verse_4": "Spośród tych map, szczególnie upodobałeś/upodobałaś sobie",
 	"card_new_map_verse_5": [
 		{
@@ -154,7 +151,6 @@
 	"card_returning_voyage_verse_3": "Minęło trochę czasu od Twojej ostatniej przygody",
 	"card_returning_voyage_verse_4": "Szczerze mamy nadzieję zobaczyć Cię z powrotem w grze na",
 	"card_returning_voyage_verse_5": "nowe przygody",
-	"card_returning_voyage_verse_6": "",
 	"card_ring_verse_1": "Cały rok zamknięty w jednym pierścieniu",
 	"card_ring_verse_2": "w <span class=\"font-semibold text-orange-400\">{days}</span> z {total} dni przekroczyłeś/przekroczyłaś linię mety",
 	"card_ring_verse_3": "najdłuższa nieprzerwana seria: <span class=\"font-semibold text-orange-400\">{streak} dni</span>",
@@ -165,7 +161,6 @@
 	"card_session_verse_2": "{date}",
 	"card_session_verse_3": "a w nim {maps} różnych map",
 	"card_runtime_verse_1": "Całkowity czas Twoich wyścigów w tym roku wyniósł",
-	"card_runtime_verse_2": "",
 	"card_runtime_verse_extra": "Ponadto, według <span class=\"font-semibold text-orange-400\">ddstats.tw</span>, byłeś/byłaś online przez {duration} w tym roku",
 	"card_runtime_verse_weird": "Twoja nazwa pojawiła się rzadziej niż rekordy Twoich wyścigów. Może zmieniłeś/zmieniłaś nazwę w tym roku?",
 	"card_server_verse_1": "Twój najczęściej grany serwer DDNet to",
