@@ -50,7 +50,9 @@ const CUES = {
 	swipeIn: { kind: 'swish', variant: 'in', trim: 0.7 },
 	swipeOut: { kind: 'swish', variant: 'out', trim: 0.7 },
 	badge: { kind: 'chime', variant: 'glint', opts: { key: 'D', pitch: -28 }, trim: 1.7 },
-	tap: { kind: 'tick', variant: 'ui', trim: 0.9 }
+	tap: { kind: 'tick', variant: 'ui', trim: 0.9 },
+	generate: { kind: 'press', variant: 'soft', trim: 0.55 },
+	enter: { kind: 'swish', variant: 'in', opts: { lengthS: 0.62 }, trim: 1.1 }
 } satisfies Record<string, Cue>;
 
 type CueName = keyof typeof CUES;
@@ -106,7 +108,7 @@ export function unlock() {
 		// warm the cues that fire first, then the rest while the page is idle —
 		// including the achievement ladder, so no badge ever renders on the event
 		queue.unshift({ name: 'swipeIn', semis: 0 }, { name: 'swipeOut', semis: 0 });
-		queue.push({ name: 'tap', semis: 0 });
+		queue.push({ name: 'tap', semis: 0 }, { name: 'generate', semis: 0 });
 		// every semitone the ladder can land on, so no badge ever renders on the
 		// event path whatever the player's badge count turns out to be
 		for (let semis = 0; semis <= LADDER_RANGE; semis++) {
@@ -190,6 +192,12 @@ function play(name: CueName, when = 0, gainScale = 1, semis = 0) {
 }
 
 /* --------------------------------------------------------- page-facing API */
+
+/** the generate button: a press you can feel, not a tick */
+export const generate = () => play('generate');
+
+/** entering the deck from the cover screen: one long pass of air */
+export const enterDeck = () => play('enter');
 
 /** the deck moved: just the air of the slide, no landing pop under it */
 export function beginCard(direction: 1 | -1 = 1) {
