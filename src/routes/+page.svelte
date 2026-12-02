@@ -1207,8 +1207,10 @@
 			>
 		</div>
 
-		<div class="flex flex-1 flex-col justify-center">
-			<div class="mx-auto w-full max-w-sm">
+		<!-- anchored, not centred: the heading must sit at the same height whether
+		     the panel below it holds an input, a player card or a progress bar -->
+		<div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+			<div class="mx-auto w-full max-w-sm pt-[clamp(2.5rem,22vh,10rem)]">
 				<h1
 					class="text-[clamp(2.5rem,11vw,4.25rem)] font-semibold leading-[0.9] tracking-[-0.045em]"
 				>
