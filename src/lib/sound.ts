@@ -33,10 +33,8 @@ type Cue = {
 };
 
 const CUES = {
-	settle: { kind: 'pop', variant: 'cork', trim: 0.9 },
-	swipeIn: { kind: 'swish', variant: 'in', trim: 0.5 },
-	swipeOut: { kind: 'swish', variant: 'out', trim: 0.5 },
-	chip: { kind: 'pop', variant: 'tiny', trim: 0.8 },
+	swipeIn: { kind: 'swish', variant: 'in', trim: 0.7 },
+	swipeOut: { kind: 'swish', variant: 'out', trim: 0.7 },
 	badge: { kind: 'brick', variant: 'snap', trim: 0.85 },
 	tap: { kind: 'tick', variant: 'ui', trim: 0.9 },
 	summary: { kind: 'chime', variant: 'glint', opts: { key: 'D' }, trim: 0.7 }
@@ -92,8 +90,8 @@ export function unlock() {
 		master.gain.value = enabled ? 0.6 : 0;
 		master.connect(ctx.destination);
 		// warm the cues that fire first, then the rest while the page is idle
-		queue.unshift('settle', 'swipeIn', 'chip');
-		queue.push('badge', 'tap', 'swipeOut', 'summary');
+		queue.unshift('swipeIn', 'swipeOut');
+		queue.push('badge', 'tap', 'summary');
 		pump();
 	}
 	if (ctx.state !== 'running') void ctx.resume();
@@ -160,13 +158,12 @@ function play(name: CueName, when = 0, gainScale = 1) {
 
 /* --------------------------------------------------------- page-facing API */
 
-/** the deck moved: a card landing, and the air of the slide before it */
+/** the deck moved: just the air of the slide, no landing pop under it */
 export function beginCard(direction: 1 | -1 = 1) {
-	play(direction > 0 ? 'swipeIn' : 'swipeOut', 0, 0.55);
-	play('settle', 0.02);
+	play(direction > 0 ? 'swipeIn' : 'swipeOut', 0);
 }
 
-export const chip = (at: number) => play('chip', at);
+export const chip = () => {};
 export const press = (at: number, step: number) => play('badge', at, 1 - Math.min(step, 4) * 0.05);
 export const tap = () => play('tap');
 export const bell = (at = 0) => play('summary', at);
@@ -179,7 +176,7 @@ export const snow = () => {};
 export const ready = () => {};
 export const click = tap;
 export const tick = () => {};
-export const settle = (at = 0) => play('settle', at);
+export const settle = () => {};
 export const killBatch = () => {};
 
 /* ------------------------------------------------------------- dev harness */

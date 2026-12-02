@@ -18,7 +18,6 @@
 	import { CURRENT_YEAR } from '$lib/consts';
 	import {
 		beginCard,
-		chip as sfxChip,
 		press as sfxPress,
 		click as sfxClick,
 		unlock as unlockSound,
@@ -172,8 +171,6 @@
 		// under every sentence is what turns a recap into a rattle.
 		beginCard();
 		const card = cards[index];
-
-		if ((card.content ?? []).some((item) => item.text && item.type === 'b')) sfxChip(0.24);
 		(card.titles ?? []).forEach((_, i) => sfxPress(0.82 + i * 0.24, i));
 	};
 
