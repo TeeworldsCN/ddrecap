@@ -1050,70 +1050,37 @@
 					/>
 				</svg>
 			{/if}
-			{#if card.clock}
-				{@const peak = Math.max(1, ...card.clock)}
-				<!-- the week as 24 x 7 cells, columns sweeping in left to right -->
-				<svg class="absolute inset-0 h-full w-full" viewBox="0 0 512 512" aria-hidden="true">
-					{#each card.clock as count, i}
-						<rect
-							x={40 + (i % 24) * 18}
-							y={356 + Math.floor(i / 24) * 19}
-							width="15"
-							height="16"
-							rx="3"
-							class="cell"
-							style="--d:{(i % 24) * 16 + Math.floor(i / 24) * 5}ms; --o:{count
-								? 0.3 + 0.7 * (count / peak)
-								: 0.07}"
-							fill={count ? '#fdd300' : '#ffffff'}
-						/>
-					{/each}
-					{#each [0, 6, 12, 18] as h}
-						<text
-							x={40 + h * 18 + 7}
-							y="344"
-							text-anchor="middle"
-							font-size="13"
-							fill="rgba(255,255,255,0.45)">{h}</text
-						>
-					{/each}
-					{#each ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as d, i}
-						<text
-							x="24"
-							y={356 + i * 19 + 12}
-							text-anchor="middle"
-							font-size="12"
-							fill="rgba(255,255,255,0.4)">{d}</text
-						>
-					{/each}
-				</svg>
-			{/if}
 			{#if card.bars}
-				{@const rows = card.bars.length}
-				{@const rowH = Math.min(16, 96 / rows)}
-				<!-- one bar per map, from its start to its finish: the sitting reads as
-				     a stack of runs with the pauses in between left as gaps -->
+				<!-- one line with every run drawn on it: a sitting is a stretch of
+				     time, so the plot is one axis, not a row per map -->
 				<svg class="absolute inset-0 h-full w-full" viewBox="0 0 512 512" aria-hidden="true">
-					<line x1="46" y1="248" x2="466" y2="248" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
-					{#each card.bars as run, i}
+					<rect
+						x="34"
+						y="250"
+						width="444"
+						height="96"
+						rx="14"
+						fill="rgba(8,10,16,0.46)"
+					/>
+					<line x1="46" y1="302" x2="466" y2="302" stroke="rgba(255,255,255,0.16)" stroke-width="2" />
+					{#each card.bars as run}
 						<rect
 							x={46 + run[0] * 420}
-							y={252 + i * rowH}
-							width={Math.max(3, (run[1] - run[0]) * 420)}
-							height={rowH - 3}
-							rx={(rowH - 3) / 2}
+							y="290"
+							width={Math.max(4, (run[1] - run[0]) * 420)}
+							height="24"
+							rx="12"
 							fill="#fdd300"
 							class="run"
-							style="--d:{140 + i * 55}ms; --w:{Math.max(3, (run[1] - run[0]) * 420)}"
 						/>
 					{/each}
 					{#each card.ticks ?? [] as tick}
 						<text
 							x={46 + tick.x * 420}
-							y={252 + rows * rowH + 24}
+							y="374"
 							text-anchor={tick.x === 0 ? 'start' : tick.x === 1 ? 'end' : 'middle'}
 							font-size="13"
-							fill="rgba(255,255,255,0.45)">{tick.label}</text
+							fill="rgba(255,255,255,0.5)">{tick.label}</text
 						>
 					{/each}
 				</svg>
@@ -1891,14 +1858,12 @@
 		opacity: 1;
 	}
 
-	.ring-tick,
-	.cell {
+	.ring-tick {
 		opacity: 0;
 		transition: opacity 300ms linear;
 	}
 
-	.card.is-revealed .ring-tick,
-	.card.is-revealed .cell {
+	.card.is-revealed .ring-tick {
 		opacity: var(--o, 1);
 		transition-delay: var(--d, 0ms);
 	}
@@ -1913,29 +1878,17 @@
 		transition-delay: var(--d, 0ms);
 	}
 
-	.dot {
-		transform-box: fill-box;
-		transform-origin: center;
-		transform: scale(0);
-		opacity: var(--o, 1);
-		transition: transform 460ms var(--ease-expo);
-	}
-
-	.card.is-revealed .dot {
-		transform: scale(1);
-		transition-delay: var(--d, 0ms);
-	}
-
+	/* every run grows at once and is done in a second and a half: a sitting can
+	   hold a couple hundred runs, and a stagger per run would take forever */
 	.run {
 		transform-box: fill-box;
 		transform-origin: left center;
 		transform: scaleX(0);
-		transition: transform 520ms var(--ease-expo);
+		transition: transform 1500ms var(--ease-expo);
 	}
 
 	.card.is-revealed .run {
 		transform: scaleX(1);
-		transition-delay: var(--d, 0ms);
 	}
 
 	.spark-line {

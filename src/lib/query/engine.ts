@@ -53,9 +53,7 @@ export type YearlyData = {
 	gap: [number, number, number, string];
 	/** one finish count per day of the local year, 0-based */
 	day: number[];
-	/** finishes per weekday (Mon first) x local hour: 168 cells */
-	hc: number[];
-	/** the longest single sitting [distinct maps, finishes, start, end] */
+	/** the longest single stretch [distinct maps, finishes, start, end] */
 	bs: [number, number, number, number];
 	/** inside it, one [start, end] per finish, 0..1 along the sitting */
 	bsb: [number, number][];
@@ -641,9 +639,15 @@ FROM race JOIN YearMapTimes ON race.Map = YearMapTimes.Map AND race.Timestamp < 
 		// a map's own duration should not read as absence; cap it at an hour
 		const startOf = (ts: number, time: number) => ts - Math.min(time, 3600);
 		let cur: { start: number; end: number; maps: Set<string>; runs: { start: number; end: number }[] } | undefined;
+		// the record is the longest stretch of time, not the most maps: a 14 hour
+		// evening spent on four hard maps is the story worth telling
 		const settle = (c: typeof cur) => {
-			if (!c || c.maps.size < 3) return;
-			if (!bs || c.maps.size > bs[0] || (c.maps.size === bs[0] && c.runs.length > bs[1])) {
+			if (!c || c.runs.length < 3) return;
+			const span = c.end - c.start;
+			// a shared account ("nameless tee" is every unnamed client) can chain
+			// 30-minute gaps for weeks; nobody sits for longer than a day and a half
+			if (span > 36 * 3600) return;
+			if (!bs || span > bs[3] - bs[2] || (span === bs[3] - bs[2] && c.maps.size > bs[0])) {
 				bs = [c.maps.size, c.runs.length, c.start, c.end];
 				bsRuns = c.runs;
 			}
@@ -669,21 +673,6 @@ FROM race JOIN YearMapTimes ON race.Map = YearMapTimes.Map AND race.Timestamp < 
 		const span = Math.max(1, end - start);
 		const clamp = (v: number) => Math.min(1, Math.max(0, v));
 		bsb = bsRuns.map((r) => [clamp((r.start - start) / span), clamp((r.end - start) / span)]);
-	}
-
-	/** Finishes per weekday x hour, for the clock card */
-	const hourCells = all(
-		`
-SELECT (CAST(strftime('%w', datetime(Timestamp, 'unixepoch', $offset)) AS INTEGER) + 6) % 7 AS WD,
-       CAST(strftime('%H', datetime(Timestamp, 'unixepoch', $offset)) AS INTEGER) AS H,
-       COUNT(*) AS C
-FROM race WHERE Timestamp >= $yearStart AND Timestamp <= $yearEnd GROUP BY WD, H;`,
-		{ $yearStart: yearStart, $yearEnd: yearEnd, $offset: offset }
-	) as [number, number, number][];
-
-	const hc = new Array<number>(7 * 24).fill(0);
-	for (const [wd, h, c] of hourCells) {
-		if (wd >= 0 && wd < 7 && h >= 0 && h < 24) hc[wd * 24 + h] = c;
 	}
 
 	/** Solo finishes vs finishes shared with a team */
@@ -770,7 +759,6 @@ FROM race WHERE Timestamp >= $yearStart AND Timestamp <= $yearEnd GROUP BY D;`,
 		bi,
 		gap,
 		day,
-		hc,
 		bs,
 		bsb,
 		st,
