@@ -504,11 +504,14 @@ GROUP BY t.ID ORDER BY Num DESC LIMIT 1;`,
 		.map((map) => map.name);
 	const map = mapperMaps;
 
-	/** run time */
-	const rt = one(`SELECT SUM(Time) FROM race WHERE Timestamp >= ? AND Timestamp <= ?;`, [
-		yearStart,
-		yearEnd
-	])?.[0] as number;
+	/** run time — a bonus part's time is not time spent on the map proper */
+	const raceTimeByMap = all(
+		`SELECT Map, SUM(Time) FROM race WHERE Timestamp >= ? AND Timestamp <= ? GROUP BY Map;`,
+		[yearStart, yearEnd]
+	) as [string, number][];
+	const rt = raceTimeByMap
+		.filter(([map]) => !(mapLookup[map]?.tiles ?? []).includes('BONUS'))
+		.reduce((total, [, time]) => total + (time || 0), 0);
 
 	/** server finishes */
 	const serverFinishes = all(
