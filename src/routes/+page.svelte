@@ -198,6 +198,14 @@
 		cueCard(currentCard, direction);
 	});
 
+	// dev hook: `?sfx` renders every cue offline, so the kit can be measured
+	// and looked at (spectrum, loudness) instead of guessed at
+	if (browser && new URLSearchParams(location.search).has('sfx')) {
+		import('$lib/sound').then(async (kit) => {
+			(window as unknown as Record<string, unknown>).__sfxKit = await kit.renderKit();
+		});
+	}
+
 	// the sound switch, restored from the last visit
 	let soundPreferenceRead = false;
 	$effect(() => {
