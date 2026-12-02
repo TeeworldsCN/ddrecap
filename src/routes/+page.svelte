@@ -66,6 +66,8 @@
 	let soundOn = $state(true);
 	let scrollRoot = $state(null) as HTMLDivElement | null;
 	let showContent = $state(true);
+	/** true once the intro glide has finished: the copy only assembles after that */
+	let deckRevealed = $state(false);
 	let isShareCard = $derived(totalCards && currentCard === totalCards.cards.length - 1);
 
 	let referenceScrollTop = 0;
@@ -199,7 +201,9 @@
 
 	let lastCuedCard = -1;
 	$effect(() => {
-		if (!cardReady || currentCard < 0) return;
+		// held back with the copy: a badge that sounds before its card has landed
+		// is a sound with nothing on screen to belong to
+		if (!cardReady || currentCard < 0 || !deckRevealed) return;
 		if (currentCard === lastCuedCard) return;
 		lastCuedCard = currentCard;
 		cueCard(currentCard);
@@ -486,10 +490,14 @@
 		}
 
 		await timeout(420);
-		// make the card current before it travels, so the deck glides in with
-		// the card already lit instead of fading in after landing
+		// Let the deck glide in with the card already lit, but hold the copy back:
+		// the stagger used to start while the column was still travelling, which
+		// read as a card assembling mid-air. Input stays locked until it lands.
 		showContent = true;
+		deckRevealed = false;
 		currentCard = 0;
+		await timeout(1780);
+		deckRevealed = true;
 		startAnimation = false;
 	};
 
@@ -849,6 +857,7 @@
 		style:font-size="{fontSize}px"
 		style:--tilt="{tilt}deg"
 		class:is-current={id == currentCard}
+		class:is-revealed={deckRevealed && id == currentCard}
 		class:is-past={id < currentCard}
 		class:is-future={id > currentCard}
 		class:near={Math.abs(id - currentCard) <= 1}
@@ -1571,7 +1580,7 @@
 		opacity: 0.14;
 	}
 
-	.card.is-current .card-format::after {
+	.card.is-revealed .card-format::after {
 		content: '';
 		position: absolute;
 		inset: 0;
@@ -1609,7 +1618,7 @@
 		transform: translateX(-130%) skewX(-12deg);
 	}
 
-	.card.is-current .card-sheen {
+	.card.is-revealed .card-sheen {
 		animation: card-sheen 1100ms var(--ease-expo) 120ms 1 both;
 	}
 
@@ -1655,7 +1664,7 @@
 		transition-delay: var(--d, 0ms);
 	}
 
-	.card.is-current .stagger {
+	.card.is-revealed .stagger {
 		opacity: 1;
 		transform: none;
 	}
@@ -1689,7 +1698,7 @@
 		opacity: 0;
 	}
 
-	.card.is-current .badge-in::after {
+	.card.is-revealed .badge-in::after {
 		animation: badge-ring 900ms ease-out var(--d, 0ms) 1 both;
 	}
 
@@ -1704,7 +1713,7 @@
 		}
 	}
 
-	.card.is-current .badge-in {
+	.card.is-revealed .badge-in {
 		opacity: 1;
 		transform: none;
 	}
@@ -1732,7 +1741,7 @@
 		transform: translate3d(45%, 6%, 0) rotate(14deg);
 	}
 
-	.card.is-current .tee-in {
+	.card.is-revealed .tee-in {
 		opacity: 1;
 		transform: translate3d(0, 0, 0) rotate(0deg);
 	}
@@ -1755,7 +1764,7 @@
 
 		.card.is-current .card-sheen,
 		.card.is-current .badge-in::after,
-		.card.is-current .card-format::after {
+		.card.is-revealed .card-format::after {
 			animation: none;
 		}
 	}
