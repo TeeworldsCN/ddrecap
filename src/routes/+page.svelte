@@ -782,13 +782,6 @@
 		}
 	};
 
-	/** the day's finishes bucketed onto n slots, for the day-strip histogram */
-	const dayBars = (dots: number[], n: number) => {
-		const buckets = new Array<number>(n).fill(0);
-		for (const t of dots) buckets[Math.min(n - 1, Math.max(0, Math.floor(t * n)))]++;
-		return buckets;
-	};
-
 	/** polyline through per-bucket values, in svg user units */
 	const sparkPath = (values: number[], x0: number, y0: number, w: number, h: number) => {
 		if (!values || values.length < 2) return '';
@@ -1095,36 +1088,33 @@
 					{/each}
 				</svg>
 			{/if}
-			{#if card.dots}
-				{@const slots = dayBars(card.dots, 96)}
-				{@const peak = Math.max(1, ...slots)}
-				<!-- the busiest day as a quarter-hour histogram -->
+			{#if card.bars}
+				{@const rows = card.bars.length}
+				{@const rowH = Math.min(16, 96 / rows)}
+				<!-- one bar per map, from its start to its finish: the sitting reads as
+				     a stack of runs with the pauses in between left as gaps -->
 				<svg class="absolute inset-0 h-full w-full" viewBox="0 0 512 512" aria-hidden="true">
-					<line x1="46" y1="430" x2="466" y2="430" stroke="rgba(255,255,255,0.14)" stroke-width="2" />
-					{#each [0, 6, 12, 18] as h}
-						<text
-							x={46 + (h / 24) * 420}
-							y="460"
-							text-anchor="middle"
-							font-size="13"
-							fill="rgba(255,255,255,0.45)">{h}:00</text
-						>
+					<line x1="46" y1="248" x2="466" y2="248" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+					{#each card.bars as run, i}
+						<rect
+							x={46 + run[0] * 420}
+							y={252 + i * rowH}
+							width={Math.max(3, (run[1] - run[0]) * 420)}
+							height={rowH - 3}
+							rx={(rowH - 3) / 2}
+							fill="#fdd300"
+							class="run"
+							style="--d:{140 + i * 55}ms; --w:{Math.max(3, (run[1] - run[0]) * 420)}"
+						/>
 					{/each}
-					{#each slots as count, i}
-						{#if count > 0}
-							<!-- one bar per quarter hour: a 200-finish day has to read as a
-							     shape, which overlapping dots cannot do -->
-							<rect
-								x={46 + (i / 96) * 420 + 0.6}
-								y={430 - (10 + 44 * (count / peak))}
-								width="3.2"
-								height={10 + 44 * (count / peak)}
-								rx="1.2"
-								fill="#fdd300"
-								class="dot bar"
-								style="--d:{120 + i * 6}ms"
-							/>
-						{/if}
+					{#each card.ticks ?? [] as tick}
+						<text
+							x={46 + tick.x * 420}
+							y={252 + rows * rowH + 24}
+							text-anchor={tick.x === 0 ? 'start' : tick.x === 1 ? 'end' : 'middle'}
+							font-size="13"
+							fill="rgba(255,255,255,0.45)">{tick.label}</text
+						>
 					{/each}
 				</svg>
 			{/if}
@@ -1936,8 +1926,16 @@
 		transition-delay: var(--d, 0ms);
 	}
 
-	.bar {
-		transform-origin: bottom;
+	.run {
+		transform-box: fill-box;
+		transform-origin: left center;
+		transform: scaleX(0);
+		transition: transform 520ms var(--ease-expo);
+	}
+
+	.card.is-revealed .run {
+		transform: scaleX(1);
+		transition-delay: var(--d, 0ms);
 	}
 
 	.spark-line {

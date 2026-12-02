@@ -88,8 +88,10 @@ export interface CardData {
 	share?: [number, number];
 	/** finishes per weekday x hour (Mon first): drawn as a heat grid */
 	clock?: number[];
-	/** when in the busiest day the finishes happened, 0..1 */
-	dots?: number[];
+	/** one [start, end] per row, 0..1 along a timeline the card draws */
+	bars?: [number, number][];
+	/** labels under that timeline */
+	ticks?: { x: number; label: string }[];
 	/** cumulative personal bests per week: drawn as a rising line */
 	spark?: number[];
 	chart?: ChartConfiguration;
@@ -883,17 +885,23 @@ const generateCardsInternal = async (
 		});
 	}
 
-	// 一年里最不肯下线的那一天
-	if (d.bd && d.bd[0] > 1 && d.bdl && d.bdl.length > 0) {
-		const [count, first] = d.bd;
+	// 一年里最长的一次连坐：按"坐下到起身"算，不按日历天
+	if (d.bs && d.bsb && d.bsb.length > 0) {
+		const [maps, , start, end] = d.bs;
+		const at = (ts: number) => time(new Date(Math.round(ts) * 1000), tz, locale);
+
 		cards.push({
-			dots: d.bdl,
-			b: 42,
+			bars: d.bsb,
+			ticks: [0, 1 / 3, 2 / 3, 1].map((x) => ({
+				x,
+				label: at(start + (end - start) * x)
+			})),
+			b: 52,
 			content: [
-				{ type: 't', text: m.card_day_verse_1() },
-				{ type: 'b', text: m.unit_times({ count }), bg: '#fdd300', color: '#000', rotation: 3 },
-				{ type: 't', text: m.card_day_verse_2({ date: date(new Date(first * 1000), tz, locale) }) },
-				{ type: 't', text: m.card_day_verse_3() }
+				{ type: 't', text: m.card_session_verse_1() },
+				{ type: 'b', text: m.unit_maps({ count: maps }), bg: '#fdd300', color: '#000', rotation: 3 },
+				{ type: 't', text: m.card_session_verse_2({ date: date(new Date(start * 1000), tz, locale) }) },
+				{ type: 't', text: m.card_session_verse_3() }
 			],
 			background: '/assets/yearly/w.png',
 			mapper: mapFormat('willow')
@@ -971,8 +979,7 @@ const generateCardsInternal = async (
 			b: 30,
 			content: [
 				{ type: 't', text: m.card_clock_verse_1() },
-				{ type: 't', text: m.card_clock_verse_2({ weekday: weekdayName(wd, locale), hour }) },
-				{ type: 't', text: m.card_clock_verse_3() }
+				{ type: 't', text: m.card_clock_verse_2({ weekday: weekdayName(wd, locale), hour }) }
 			],
 			background: '/assets/yearly/nd.png',
 			mapper: mapFormat('Until Dawn')

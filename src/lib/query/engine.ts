@@ -55,9 +55,10 @@ export type YearlyData = {
 	day: number[];
 	/** finishes per weekday (Mon first) x local hour: 168 cells */
 	hc: number[];
-	/** busiest day [finishes, dayStart] and when in that day they happened, 0..1 */
-	bd: [number, number];
-	bdl: number[];
+	/** the longest single sitting [distinct maps, finishes, start, end] */
+	bs: [number, number, number, number];
+	/** inside it, one [start, end] per finish, 0..1 along the sitting */
+	bsb: [number, number][];
 	/** [solo finishes, finishes with a team] */
 	st: [number, number];
 	/** personal bests this year [beaten times, maps improved, first-time maps] */
@@ -610,22 +611,64 @@ FROM race JOIN YearMapTimes ON race.Map = YearMapTimes.Map AND race.Timestamp < 
 	/** Longest absence that ended inside the year. Walking the year in order
 	 * beats a window function over the whole history: one index range scan plus
 	 * the single finish before it, which is all a gap can start from. */
-	const gapRows = all(
-		`SELECT Timestamp, Map FROM race WHERE Timestamp >= ? AND Timestamp <= ? ORDER BY Timestamp;`,
+	const yearRaces = all(
+		`SELECT Timestamp, Time, Map FROM race WHERE Timestamp >= ? AND Timestamp <= ? ORDER BY Timestamp;`,
 		[yearStart, yearEnd]
-	) as [number, string][];
+	) as [number, number, string][];
 	let gap: [number, number, number, string] | undefined;
 	{
 		let prev = one(`SELECT Timestamp FROM race WHERE Timestamp < ? ORDER BY Timestamp DESC LIMIT 1;`, [
 			yearStart
 		])?.[0] as number | undefined;
-		for (const [ts, map] of gapRows) {
+		for (const [ts, , map] of yearRaces) {
 			if (prev != null) {
 				const delta = ts - prev;
 				if (!gap || delta > gap[0]) gap = [delta, prev, ts, map];
 			}
 			prev = ts;
 		}
+	}
+
+	/** The biggest single sitting. A calendar day is the wrong unit: playing
+	 * until 1am and again the same evening is two sittings, while one longer
+	 * sitting can cross midnight. A sitting ends when the player is away for
+	 * more than 30 minutes, and repeats of the same map count once, because
+	 * grinding one map for a better time is not "one more map". */
+	let bs: [number, number, number, number] | undefined;
+	let bsRuns: { start: number; end: number }[] = [];
+	{
+		const BREAK = 30 * 60;
+		// a map's own duration should not read as absence; cap it at an hour
+		const startOf = (ts: number, time: number) => ts - Math.min(time, 3600);
+		let cur: { start: number; end: number; maps: Set<string>; runs: { start: number; end: number }[] } | undefined;
+		const settle = (c: typeof cur) => {
+			if (!c || c.maps.size < 3) return;
+			if (!bs || c.maps.size > bs[0] || (c.maps.size === bs[0] && c.runs.length > bs[1])) {
+				bs = [c.maps.size, c.runs.length, c.start, c.end];
+				bsRuns = c.runs;
+			}
+		};
+
+		for (const [ts, time, map] of yearRaces) {
+			const start = startOf(ts, time);
+			if (!cur || start - cur.end > BREAK) {
+				settle(cur);
+				cur = { start, end: ts, maps: new Set([map]), runs: [{ start: ts - time, end: ts }] };
+			} else {
+				cur.end = Math.max(cur.end, ts);
+				cur.maps.add(map);
+				cur.runs.push({ start: ts - time, end: ts });
+			}
+		}
+		settle(cur);
+	}
+
+	let bsb: [number, number][] = [];
+	if (bs) {
+		const [start, end] = [bs[2], bs[3]];
+		const span = Math.max(1, end - start);
+		const clamp = (v: number) => Math.min(1, Math.max(0, v));
+		bsb = bsRuns.map((r) => [clamp((r.start - start) / span), clamp((r.end - start) / span)]);
 	}
 
 	/** Finishes per weekday x hour, for the clock card */
@@ -641,30 +684,6 @@ FROM race WHERE Timestamp >= $yearStart AND Timestamp <= $yearEnd GROUP BY WD, H
 	const hc = new Array<number>(7 * 24).fill(0);
 	for (const [wd, h, c] of hourCells) {
 		if (wd >= 0 && wd < 7 && h >= 0 && h < 24) hc[wd * 24 + h] = c;
-	}
-
-	/** The single busiest day of the year, and the shape of that day */
-	const bd = one(
-		`
-SELECT COUNT(*) AS C, min(Timestamp) AS First FROM race
-WHERE Timestamp >= ? AND Timestamp <= ?
-GROUP BY strftime('%Y-%m-%d', datetime(Timestamp, 'unixepoch', $offset))
-ORDER BY C DESC LIMIT 1;`.replace('$offset', `'${offset}'`),
-		[yearStart, yearEnd]
-	) as [number, number];
-
-	let bdl: number[] = [];
-	if (bd) {
-		const start = DateTime.fromSeconds(bd[1], opt).startOf('day');
-		bdl = (
-			all(`SELECT Timestamp FROM race WHERE Timestamp >= ? AND Timestamp < ?;`, [
-				start.toSeconds(),
-				start.plus({ days: 1 }).toSeconds()
-			]) as [number][]
-		).map(([ts]) => {
-			const t = DateTime.fromSeconds(ts, opt);
-			return (t.hour * 60 + t.minute) / 1440;
-		});
 	}
 
 	/** Solo finishes vs finishes shared with a team */
@@ -752,8 +771,8 @@ FROM race WHERE Timestamp >= $yearStart AND Timestamp <= $yearEnd GROUP BY D;`,
 		gap,
 		day,
 		hc,
-		bd,
-		bdl,
+		bs,
+		bsb,
 		st,
 		pb,
 		pbw,
