@@ -2,4 +2,4 @@
 export const DDQUERY_URL = 'https://ddquery.teeworlds.cn';
 
 // define current yearly, will only generate yearly data for this year
-export const CURRENT_YEAR = 2025;
+export const CURRENT_YEAR = 2026;

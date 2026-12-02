@@ -3,11 +3,15 @@
 	"card_biggest_improvement_verse_1": "{date}、あなたは今年最大の個人記録を達成しました",
 	"card_biggest_improvement_verse_2": "これは、{date}に記録された{time}を上回るものです",
 	"card_biggest_improvement_verse_3": "記録が向上しました",
+	"card_biggest_improvement_verse_4": "",
 	"card_chart_completion": "と完了率",
 	"card_chart_points": "あなたの{year}年のポイント推移",
 	"card_chart_top_maps": "あなたの{year}年に最も多く完了したマップトップ5",
 	"card_chart_types": "あなたの{year}年のマップ活動",
 	"card_chart_slowest_finishes": "あなたの{year}年 最も遅いクリア記録",
+	"card_comeback_verse_1": "マップを一度もクリアしなかった期間は",
+	"card_comeback_verse_2": "{date}に復帰しました",
+	"card_comeback_verse_3": "最初のマップ：<span class=\"font-semibold text-orange-400\">{map}</span>",
 	"card_distinct_teammates_verse_1": "今年、あなたは",
 	"card_distinct_teammates_verse_2": "{count}人の異なるTeeたちと",
 	"card_distinct_teammates_verse_3": "チームを組み！本当に強力なチームです！",
@@ -15,7 +19,9 @@
 	"card_finishes_verse_2": "そのうち<br><span class=\"text-orange-400\">{count}回</span>のゴールは、",
 	"card_finishes_verse_2_period": [
 		{
-			"declarations": ["input period"],
+			"declarations": [
+				"input period"
+			],
 			"match": {
 				"period=afternoon": "午後",
 				"period=dawn": "早朝",
@@ -24,13 +30,16 @@
 				"period=morning": "午前",
 				"period=night": "夜"
 			},
-			"selectors": ["period"]
+			"selectors": [
+				"period"
+			]
 		}
 	],
 	"card_finishes_verse_3": "この時間帯は、あなたにとって特別な意味があるのでしょうか？",
 	"card_first_finish_verse_1": "覚えていますか？",
 	"card_first_finish_verse_2": "に <span class=\"font-semibold text-orange-400\">{map}</span> のゴールラインを通過しました",
 	"card_first_finish_verse_3": "これはあなたの初クリアです。これはあなたがDDNetに参加したことを意味します",
+	"card_first_finish_verse_4": "",
 	"card_level_designer_verse_1": "今年、あなたは計",
 	"card_level_designer_verse_2": "マップをリリースしました： {maps}",
 	"card_level_designer_verse_3": "DDNetコミュニティへの貢献に心より感謝いたします",
@@ -43,6 +52,7 @@
 	"card_monthly_verse_2": "この月で、総プレイ時間の<span class=\"font-semibold text-orange-400\">{percent}</span>を過ごしました",
 	"card_new_map_verse_1": "今年新しくリリースされた<span class=\"text-orange-400\">{total}枚</span>の挑戦的なマップのうち<br>あなたは<span class=\"font-semibold text-orange-400\">{completed}枚</span>をクリアしました<br>これは、今年の新マップの",
 	"card_new_map_verse_2": "これは、あなたが達成したクリア率が",
+	"card_new_map_verse_3": "",
 	"card_new_map_verse_4": "これらのマップの中でも、あなたは特に",
 	"card_new_map_verse_5": "を気に入り、計<span class=\"font-semibold text-orange-400\">{count}回</span>クリアしました",
 	"card_night_owl_verse_1": "特別な瞬間がありました<br><span class=\"font-semibold text-orange-400\">{date}</span>に",
@@ -71,7 +81,18 @@
 	"card_returning_voyage_verse_3": "もしかして、あなたは成功を収めて引退したゲームの達人？<br>それとも、日常の雑事で、自由にマップを駆け巡ることはできなかった？<br>いずれにせよ、ゲーム内外で、スランプは夜明け前の暗闇のようなもの。乗り越えれば光明が訪れます",
 	"card_returning_voyage_verse_4": "今この瞬間は終わりではなく、もう一つの",
 	"card_returning_voyage_verse_5": "新たな始まりであることを、覚えておいてください",
+	"card_returning_voyage_verse_6": "",
+	"card_ring_verse_1": "一年のすべてをひとつのリングに凝縮しました",
+	"card_ring_verse_2": "{total}日のうち<span class=\"font-semibold text-orange-400\">{days}</span>日、ゴールラインを越えました",
+	"card_ring_verse_3": "最長連続記録：<span class=\"font-semibold text-orange-400\">{streak}日</span>",
+	"card_pb_verse_1": "自分の記録を塗り替えました",
+	"card_pb_verse_2": "すでにクリアしていた{maps}枚のマップで",
+	"card_pb_verse_3": "そして初めてクリアした{maps}枚のマップでも",
+	"card_session_verse_1": "実質的な休憩を挟まなかった最長のプレイは",
+	"card_session_verse_2": "{date}",
+	"card_session_verse_3": "その間にクリアしたマップは{maps}枚です",
 	"card_runtime_verse_1": "今年、あなたがすべてのマップをクリアするのにかかった時間は合計で",
+	"card_runtime_verse_2": "",
 	"card_runtime_verse_extra": "また、<span class=\"font-semibold text-orange-400\">ddstats.tw</span>の統計によると、あなたの今年の総オンライン時間は{duration}でした",
 	"card_runtime_verse_weird": "しかし、なぜか表示されたプレイ時間が、クリアにかかった時間より短くなっています。今年、名前を変更しましたか？",
 	"card_server_verse_1": "あなたが今年最もプレイしたDDNetサーバーは",
@@ -87,6 +108,8 @@
 	"card_speed_demon_verse_2": "でマップをクリアし、記録を樹立しました",
 	"card_speed_demon_verse_3a": "鷹の瞳でさえ、あなたがゴールへ向かう姿を捉えることはできません",
 	"card_speed_demon_verse_3b": "どんなマップも、あなたの追跡を逃れることはできません",
+	"card_share_verse_1": "あなたのゴールの<span class=\"font-semibold text-orange-400\">{percent}%</span>は誰かと一緒に越えたものです",
+	"card_share_verse_2": "残りの{solo}は一人で越えました",
 	"card_speedrunner_verse_1": "{date}、あなたは<span class=\"font-semibold text-orange-400\">1時間以内</span>に一気に",
 	"card_speedrunner_verse_2": "をクリアしました。その間にクリアしたマップは以下の通りです",
 	"card_stack_verse_1": "三人寄れば文殊の知恵<br>あなたと他の{count}人のプレイヤーは",
@@ -176,6 +199,9 @@
 	"title_unnamed_hero": "名も無き英雄",
 	"title_unblockable": "止められない",
 	"title_unstoppable_duo": "無敵の2人",
+	"title_unhealthy": "不摂生",
+	"title_insomnia": "不眠症",
+	"title_year_round": "年中無休",
 	"title_present_unwrapper": "プレゼント開封者",
 	"title_running_man": "ランニングマン",
 	"title_praise_the_sun": "太陽を称える",
@@ -185,15 +211,20 @@
 	"title_floor_is_lava": "床は溶岩",
 	"title_veteran": [
 		{
-			"declarations": ["input years"],
+			"declarations": [
+				"input years"
+			],
 			"match": {
 				"years=*": "{years}年の古強者",
 				"years=10": "10年古強者",
 				"years=5": "5年古強者"
 			},
-			"selectors": ["years"]
+			"selectors": [
+				"years"
+			]
 		}
 	],
+	"unit_days": "{count}日",
 	"unit_maps": "{count}枚のマップ",
 	"unit_times": "{count}回",
 	"unit_years": "{count}年"

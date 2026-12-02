@@ -3,11 +3,15 @@
 	"card_biggest_improvement_verse_1": "Am {date} hast du deine größte Verbesserung mit diesem Rekord erzielt",
 	"card_biggest_improvement_verse_2": "und deinen bisherigen Rekord von <span class=\"font-semibold text-orange-400\">{time}</span>, aufgestellt am {date}, gebrochen",
 	"card_biggest_improvement_verse_3": "Das ist eine Verbesserung von",
+	"card_biggest_improvement_verse_4": "",
 	"card_chart_completion": "und Abschlussrate",
 	"card_chart_points": "Dein Punktetrend {year}",
 	"card_chart_slowest_finishes": "Deine langsamsten Abschlüsse {year}",
 	"card_chart_top_maps": "Deine Top 5 meistgespielten Karten {year}",
 	"card_chart_types": "Deine Kartenaktivität {year}",
+	"card_comeback_verse_1": "Du hast keine einzige Karte geschafft, ganze",
+	"card_comeback_verse_2": "lang wieder da am {date}",
+	"card_comeback_verse_3": "erste Karte: <span class=\"font-semibold text-orange-400\">{map}</span>",
 	"card_distinct_teammates_verse_1": "In diesem Jahr hast du mit",
 	"card_distinct_teammates_verse_2": "{count} verschiedenen Tees",
 	"card_distinct_teammates_verse_3": "Ein wahrhaft mächtiges Team!",
@@ -15,7 +19,9 @@
 	"card_finishes_verse_2": "Davon geschah es <span class=\"text-orange-400\">{count} Mal</span>",
 	"card_finishes_verse_2_period": [
 		{
-			"declarations": ["input period"],
+			"declarations": [
+				"input period"
+			],
 			"match": {
 				"period=afternoon": "am Nachmittag",
 				"period=dawn": "frühmorgens",
@@ -24,13 +30,16 @@
 				"period=morning": "am Morgen",
 				"period=night": "in der Nacht"
 			},
-			"selectors": ["period"]
+			"selectors": [
+				"period"
+			]
 		}
 	],
 	"card_finishes_verse_3": "Hat diese Zeit eine besondere Bedeutung für dich?",
 	"card_first_finish_verse_1": "Erinnerst du dich? Am",
 	"card_first_finish_verse_2": "bist du über die Ziellinie von <span class=\"font-semibold text-orange-400\">{map}</span> gelaufen",
 	"card_first_finish_verse_3": "Das war dein allererster Abschluss. Das bedeutet, du bist DDNet beigetreten seit",
+	"card_first_finish_verse_4": "",
 	"card_level_designer_verse_1": "Dieses Jahr hast du dabei geholfen, Leben einzuhauchen in",
 	"card_level_designer_verse_2": "Deine Kreationen beinhalten: {maps}",
 	"card_level_designer_verse_3": "Danke für deine Beiträge",
@@ -43,6 +52,7 @@
 	"card_monthly_verse_2": "Du hast <span class=\"font-semibold text-orange-400\">{percent}</span> deiner Spielzeit in diesem Monat verbracht",
 	"card_new_map_verse_1": "Unter den <span class=\"text-orange-400\">{total} neuen herausfordernden Karten</span>, die dieses Jahr veröffentlicht wurden,<br>hast du erfolgreich <span class=\"font-semibold text-orange-400\">{completed}</span> davon abgeschlossen",
 	"card_new_map_verse_2": "Das bedeutet, du hast eine Abschlussrate von",
+	"card_new_map_verse_3": "",
 	"card_new_map_verse_4": "Unter diesen Karten liebst du besonders",
 	"card_new_map_verse_5": "Du hast diese Karte <span class=\"font-semibold text-orange-400\">{count} Mal</span> beendet",
 	"card_night_owl_verse_1": "Es gab einen besonderen Moment<br>am <span class=\"font-semibold text-orange-400\">{date}</span>",
@@ -71,7 +81,18 @@
 	"card_returning_voyage_verse_3": "Es ist eine Weile her seit deinem letzten Abenteuer",
 	"card_returning_voyage_verse_4": "Wir hoffen aufrichtig, dich wieder im Spiel zu sehen für",
 	"card_returning_voyage_verse_5": "neue Abenteuer",
+	"card_returning_voyage_verse_6": "",
+	"card_ring_verse_1": "Ein ganzes Jahr, zu einem einzigen Ring geschlossen",
+	"card_ring_verse_2": "an <span class=\"font-semibold text-orange-400\">{days}</span> von {total} Tagen bist du über eine Ziellinie gelaufen",
+	"card_ring_verse_3": "längste ununterbrochene Serie: <span class=\"font-semibold text-orange-400\">{streak} Tage</span>",
+	"card_pb_verse_1": "Du hast deine eigenen Rekorde unterboten",
+	"card_pb_verse_2": "auf {maps} Karten, die du bereits geschafft hattest",
+	"card_pb_verse_3": "und auf {maps} Karten, die du zum ersten Mal geschafft hast",
+	"card_session_verse_1": "Deine längste Sitzung ohne echte Pause",
+	"card_session_verse_2": "{date}",
+	"card_session_verse_3": "mit {maps} verschiedenen Karten",
 	"card_runtime_verse_1": "Deine gesamte Rennzeit dieses Jahr betrug",
+	"card_runtime_verse_2": "",
 	"card_runtime_verse_extra": "Außerdem warst du laut <span class=\"font-semibold text-orange-400\">ddstats.tw</span> dieses Jahr {duration} online",
 	"card_runtime_verse_weird": "Irgendwie erschien dein Name weniger oft als deine Rennrekorde. Vielleicht hast du dieses Jahr deinen Namen geändert?",
 	"card_server_verse_1": "Dein am meisten gespielter DDNet-Server ist",
@@ -87,6 +108,8 @@
 	"card_speed_demon_verse_2": "nach seiner Veröffentlichung",
 	"card_speed_demon_verse_3a": "Wie ein Geschwindigkeitsdämon, der nur einen verschwommenen Schemen auf seinem Weg hinterlässt",
 	"card_speed_demon_verse_3b": "Keine neue Karte entgeht deiner unerbittlichen Verfolgung",
+	"card_share_verse_1": "<span class=\"font-semibold text-orange-400\">{percent}%</span> deiner Ziellinien hast du gemeinsam mit jemandem überquert",
+	"card_share_verse_2": "die übrigen {solo} hast du allein überquert",
 	"card_speedrunner_verse_1": "Am {date} hast du eine Serie von",
 	"card_speedrunner_verse_2": "<span class=\"font-semibold text-orange-400\">innerhalb einer Stunde</span> beendet.<br>Das sind die Karten, die du abgeschlossen hast:",
 	"card_stack_verse_1": "Du und {count} andere Tees bildeten einen Stapel von",
@@ -140,6 +163,9 @@
 	"title_combined_mind": "Kombinierter Verstand",
 	"title_ddmax_enjoyer": "DDmaX-Liebhaber",
 	"title_early_bird": "Frühaufsteher",
+	"title_unhealthy": "Ganz ungesund",
+	"title_insomnia": "Schlaflose Nächte",
+	"title_year_round": "Das ganze Jahr",
 	"title_floor_is_lava": "Der Boden ist Lava",
 	"title_full_throttle": "Vollgas",
 	"title_fulltime_player": "Vollzeit-Spieler",
@@ -184,25 +210,50 @@
 	"title_unnamed_hero": "Namenloser Held",
 	"title_unstoppable_duo": "Unaufhaltsames Duo",
 	"title_veteran": "{years}-Jahres-Veteran",
+	"unit_days": [
+		{
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
+			"match": {
+				"plural=*": "{count} Tage",
+				"plural=one": "{count} Tag"
+			},
+			"selectors": [
+				"plural"
+			]
+		}
+	],
 	"unit_maps": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} Karten",
 				"plural=one": "{count} Karte"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"unit_times": "{count} Mal",
 	"unit_years": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} Jahre",
 				"plural=one": "{count} Jahr"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	]
 }

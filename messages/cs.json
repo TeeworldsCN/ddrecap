@@ -3,11 +3,15 @@
 	"card_biggest_improvement_verse_1": "Dne {date} jste dosáhli svého největšího zlepšení s tímto rekordem",
 	"card_biggest_improvement_verse_2": "překonáním vašeho předchozího rekordu <span class=\"font-semibold text-orange-400\">{time}</span> z {date}",
 	"card_biggest_improvement_verse_3": "S dosaženým zlepšením",
+	"card_biggest_improvement_verse_4": "",
 	"card_chart_completion": "a míra dokončení",
 	"card_chart_points": "Váš bodový trend za rok {year}",
 	"card_chart_top_maps": "Vašich 5 nejdokončenějších map za rok {year}",
 	"card_chart_types": "Vaše aktivita na mapách za rok {year}",
 	"card_chart_slowest_finishes": "Vaše nejpomalejší dokončení za rok {year}",
+	"card_comeback_verse_1": "Nedokončili jste ani jednu mapu po",
+	"card_comeback_verse_2": "{date} jste se vrátili",
+	"card_comeback_verse_3": "první mapa: <span class=\"font-semibold text-orange-400\">{map}</span>",
 	"card_distinct_teammates_verse_1": "Letos jste vytvořili tým s",
 	"card_distinct_teammates_verse_2": "{count} různými Tee",
 	"card_distinct_teammates_verse_3": "Opravdu silný tým!",
@@ -15,7 +19,9 @@
 	"card_finishes_verse_2": "Z toho se <span class=\"text-orange-400\">{count}krát</span> stalo",
 	"card_finishes_verse_2_period": [
 		{
-			"declarations": ["input period"],
+			"declarations": [
+				"input period"
+			],
 			"match": {
 				"period=afternoon": "odpoledne",
 				"period=dawn": "před úsvitem",
@@ -24,13 +30,16 @@
 				"period=morning": "ráno",
 				"period=night": "v noci"
 			},
-			"selectors": ["period"]
+			"selectors": [
+				"period"
+			]
 		}
 	],
 	"card_finishes_verse_3": "Má pro vás tento čas zvláštní význam?",
 	"card_first_finish_verse_1": "Pamatujete? Dne",
 	"card_first_finish_verse_2": "jste překročili cílovou čáru mapy <span class=\"font-semibold text-orange-400\">{map}</span>",
 	"card_first_finish_verse_3": "Toto je váš první finish vůbec. To znamená, že jste na DDNetu již",
+	"card_first_finish_verse_4": "",
 	"card_level_designer_verse_1": "Letos jste pomohli oživit",
 	"card_level_designer_verse_2": "Vaše tvorba zahrnuje: {maps}",
 	"card_level_designer_verse_3": "Děkujeme za váš přínos",
@@ -43,16 +52,23 @@
 	"card_monthly_verse_2": "Strávili jste v tomto měsíci <span class=\"font-semibold text-orange-400\">{percent}</span> svého herního času",
 	"card_new_map_verse_1": [
 		{
-			"declarations": ["input completed", "input total", "local plural = total: plural"],
+			"declarations": [
+				"input completed",
+				"input total",
+				"local plural = total: plural"
+			],
 			"match": {
 				"plural=*": "Mezi <span class=\"text-orange-400\">{total} novými náročnými mapami</span> vydanými letos<br>jste úspěšně dokončili <span class=\"font-semibold text-orange-400\">{completed}</span> z nich",
 				"plural=few": "Mezi <span class=\"text-orange-400\">{total} novými náročnými mapami</span> vydanými letos<br>jste úspěšně dokončili <span class=\"font-semibold text-orange-400\">{completed}</span> z nich",
 				"plural=one": "Mezi <span class=\"text-orange-400\">{total} novou náročnou mapou</span> vydanou letos<br>jste úspěšně dokončili <span class=\"font-semibold text-orange-400\">{completed}</span> z ní"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"card_new_map_verse_2": "To znamená, že jste dosáhli míry dokončení",
+	"card_new_map_verse_3": "",
 	"card_new_map_verse_4": "Mezi těmito mapami obzvláště milujete",
 	"card_new_map_verse_5": "Tuto mapu jste dokončili <span class=\"font-semibold text-orange-400\">{count}krát</span>",
 	"card_night_owl_verse_1": "Byla tu zvláštní chvíle<br>dne <span class=\"font-semibold text-orange-400\">{date}</span>",
@@ -81,7 +97,18 @@
 	"card_returning_voyage_verse_3": "Už je to nějaký čas od vašeho posledního dobrodružství",
 	"card_returning_voyage_verse_4": "Upřímně doufáme, že vás znovu uvidíme ve hře pro",
 	"card_returning_voyage_verse_5": "nová dobrodružství",
+	"card_returning_voyage_verse_6": "",
+	"card_ring_verse_1": "Celý rok stočený do jednoho kruhu",
+	"card_ring_verse_2": "v <span class=\"font-semibold text-orange-400\">{days}</span> z {total} dní jste překročili cílovou čáru",
+	"card_ring_verse_3": "nejdelší nepřerušená série: <span class=\"font-semibold text-orange-400\">{streak} dní</span>",
+	"card_pb_verse_1": "Překonali jste své vlastní rekordy",
+	"card_pb_verse_2": "na {maps} mapách, které jste už dříve dokončili",
+	"card_pb_verse_3": "a {maps} map jste dokončili poprvé",
+	"card_session_verse_1": "Váš nejdelší tah bez skutečné přestávky",
+	"card_session_verse_2": "{date}",
+	"card_session_verse_3": "s {maps} různými mapami",
 	"card_runtime_verse_1": "Všechen váš závodní čas letos činil celkem",
+	"card_runtime_verse_2": "",
 	"card_runtime_verse_extra": "Také, podle <span class=\"font-semibold text-orange-400\">ddstats.tw</span>, jste letos byli online {duration}",
 	"card_runtime_verse_weird": "Nějak se vaše jméno objevilo méně než vaše záznamy závodů. Možná jste letos změnili jméno?",
 	"card_server_verse_1": "Váš nejhranější DDNet server je",
@@ -97,6 +124,8 @@
 	"card_speed_demon_verse_2": "po jejím vydání",
 	"card_speed_demon_verse_3a": "Jako démon rychlosti, zanechávající za sebou jen rozmazanou stopu",
 	"card_speed_demon_verse_3b": "Žádné vydání mapy nemůže uniknout vašemu neúnavnému pronásledování",
+	"card_share_verse_1": "<span class=\"font-semibold text-orange-400\">{percent}%</span> vašich cílových čar jste překročili s někým",
+	"card_share_verse_2": "zbývajících {solo} jste překročili sami",
 	"card_speedrunner_verse_1": "Dne {date} jste dokončili sérii",
 	"card_speedrunner_verse_2": "<span class=\"font-semibold text-orange-400\">do hodiny</span>.<br>Toto jsou mapy, které jste dokončili:",
 	"card_stack_verse_1": "Vy a {count} dalších Tees jste vytvořili skupinu o",
@@ -186,6 +215,9 @@
 	"title_unnamed_hero": "Bezejmenný Hrdina",
 	"title_unblockable": "Nezablokovatelný",
 	"title_unstoppable_duo": "Nezastavitelná Dvojka",
+	"title_unhealthy": "Nezdravé Návyky",
+	"title_insomnia": "Bezesné Noci",
+	"title_year_round": "Celý Rok",
 	"title_present_unwrapper": "Rozbalovač Dárků",
 	"title_running_man": "Běžec",
 	"title_praise_the_sun": "Chval Slunce",
@@ -194,27 +226,53 @@
 	"title_to_the_moon": "Na Měsíc",
 	"title_floor_is_lava": "Podlaha je Láva",
 	"title_veteran": "Veterán {years} let",
+	"unit_days": [
+		{
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
+			"match": {
+				"plural=*": "{count} dní",
+				"plural=few": "{count} dny",
+				"plural=one": "{count} den"
+			},
+			"selectors": [
+				"plural"
+			]
+		}
+	],
 	"unit_maps": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} map",
 				"plural=few": "{count} mapy",
 				"plural=one": "{count} mapa"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	],
 	"unit_times": "{count}krát",
 	"unit_years": [
 		{
-			"declarations": ["input count", "local plural = count: plural"],
+			"declarations": [
+				"input count",
+				"local plural = count: plural"
+			],
 			"match": {
 				"plural=*": "{count} let",
 				"plural=few": "{count} roky",
 				"plural=one": "{count} rok"
 			},
-			"selectors": ["plural"]
+			"selectors": [
+				"plural"
+			]
 		}
 	]
 }
