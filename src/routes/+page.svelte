@@ -196,10 +196,28 @@
 		return n;
 	};
 
+	/* Badge sounds are scheduled with timers that re-check the deck when they
+	   fire: a badge only sounds if its own animation actually started. Rapid
+	   swiping used to leave a trail of glints for badges that never appeared. */
+	let badgeTimers: ReturnType<typeof setTimeout>[] = [];
+	const clearBadgeTimers = () => {
+		for (const timer of badgeTimers) clearTimeout(timer);
+		badgeTimers = [];
+	};
+	const scheduleBadge = (index: number, delayMs: number, step: number, total: number) => {
+		badgeTimers.push(
+			setTimeout(() => {
+				if (!showContent || currentCard !== index) return;
+				sfxPress(0, step, total);
+			}, delayMs)
+		);
+	};
+
 	const cueCard = (index: number) => {
 		const cards = totalCards?.cards;
 		if (!cards?.[index] || !soundOn) return;
 
+		clearBadgeTimers();
 		if (introOnDeck) introOnDeck = false;
 		else beginCard();
 		const card = cards[index];
@@ -215,12 +233,14 @@
 			const shown = Math.min(all.length, 16);
 			for (let k = 0; k < shown; k++) {
 				const step = shown === 1 ? 0 : Math.round((k * (all.length - 1)) / (shown - 1));
-				sfxPress(0.45 + k * 0.075, step, all.length);
+				scheduleBadge(index, 450 + k * 75, step, all.length);
 			}
 			return;
 		}
 
-		(card.titles ?? []).forEach((_, i) => sfxPress(0.82 + i * 0.24, offset + i, total));
+		(card.titles ?? []).forEach((_, i) =>
+			scheduleBadge(index, 820 + i * 240, offset + i, total)
+		);
 	};
 
 	// the entry whoosh already covers the intro card's movement
