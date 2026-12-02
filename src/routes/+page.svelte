@@ -18,14 +18,9 @@
 	import { CURRENT_YEAR } from '$lib/consts';
 	import {
 		beginCard,
-		bell,
-		coin,
-		line as sfxLine,
-		stamp,
-		snow as sfxSnow,
-		ready as sfxReady,
+		chip as sfxChip,
+		press as sfxPress,
 		click as sfxClick,
-		tick as sfxTick,
 		unlock as unlockSound,
 		loadSoundPreference,
 		setSoundEnabled
@@ -168,34 +163,26 @@
 	// Every cue a card owns is scheduled the moment it becomes current, with the
 	// same offsets the CSS transitions use, so a badge that lands at 820ms also
 	// *sounds* at 820ms even if the main thread is decoding map art.
-	const cueCard = (index: number, direction: 1 | -1) => {
+	const cueCard = (index: number) => {
 		const cards = totalCards?.cards;
 		if (!cards?.[index] || !soundOn) return;
 
-		beginCard(direction);
+		// One touch per event: the card settling, the value chip knocking in,
+		// and a press for each achievement. Nothing per line of copy — a tap
+		// under every sentence is what turns a recap into a rattle.
+		beginCard();
 		const card = cards[index];
 
-		(card.content ?? [])
-			.filter((item) => item.text)
-			.forEach((item, i) => {
-				const at = 0.18 + i * 0.11;
-				if (item.type === 'b') coin(at);
-				else sfxLine(i, at);
-			});
-
-		(card.titles ?? []).forEach((_, i) => stamp(0.82 + i * 0.24));
-
-		if (card.noBackdrop) sfxSnow(0.05);
-		if (card.format === 'share') bell(0.45);
+		if ((card.content ?? []).some((item) => item.text && item.type === 'b')) sfxChip(0.24);
+		(card.titles ?? []).forEach((_, i) => sfxPress(0.82 + i * 0.24, i));
 	};
 
 	let lastCuedCard = -1;
 	$effect(() => {
 		if (!cardReady || currentCard < 0) return;
 		if (currentCard === lastCuedCard) return;
-		const direction = currentCard >= lastCuedCard ? 1 : -1;
 		lastCuedCard = currentCard;
-		cueCard(currentCard, direction);
+		cueCard(currentCard);
 	});
 
 	// dev hook: `?sfx` renders every cue offline, so the kit can be measured
@@ -426,11 +413,7 @@
 				});
 				queryWorker.onmessage = (e) => {
 					if (e.data.type == 'progress') {
-						const next = 0.05 + (e.data.progress / 100) * 0.85;
-						for (const mark of [0.25, 0.5, 0.75]) {
-							if (loadingProgress < mark && next >= mark) sfxTick();
-						}
-						loadingProgress = next;
+						loadingProgress = 0.05 + (e.data.progress / 100) * 0.85;
 					} else if (e.data.type == 'result') {
 						resolve(e.data.result);
 						loadingProgress = 0.9;
@@ -459,7 +442,6 @@
 				}
 			);
 			loadingProgress = 1;
-			sfxReady();
 		} catch (e) {
 			error = true;
 			console.error(e);

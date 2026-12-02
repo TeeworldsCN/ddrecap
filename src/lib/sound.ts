@@ -1,471 +1,287 @@
 /**
- * Sound for the recap, synthesised on the fly.
+ * Sound for the recap: not effects, *touch*.
  *
- * No audio files: everything is built from noise and damped partials. The
- * important part is *how* they are built, because a single oscillator with a
- * gain envelope is a beep no matter which waveform you pick. Every cue here is
- * three layers, the way a recorded effect is:
+ * The rule here is the opposite of a sound-effects kit. There is one material
+ * (dry wood and paper), one voice shape, and almost no level: a tap you feel
+ * more than hear. No whooshes, no bells, no chimes, no sparkles, no reverb wash
+ * — those read as "sound design" and get tiring by the third card.
  *
- *   contact  a 1-3ms band-limited noise burst — what the thing hits
- *   body     damped partials at *inharmonic* ratios, or a pitch-dropping sine —
- *            what the thing is made of (paper, wood, brass)
- *   tail     a short room, so the hit happens somewhere
+ * A voice is still built the way a real one is, just shorter and drier:
  *
- * The material palette is deliberately small and consistent: paper and card,
- * wood, brass and gold, felt. Everything the page does is built from those four.
+ *   contact  2ms of pink noise through a low band-pass — the finger
+ *   body     one or two damped partials — the material
+ *   tail     a whisper of room, or none at all
  *
- * Other rules: cues are scheduled on the audio clock so they stay in sync when
- * the main thread is busy; a card's whole cue sheet shares one bus that fades
- * when the deck moves on; no two hits are identical (each one gets a little
- * pitch, decay, pan and level jitter); and nothing is created before a gesture.
+ * Everything is under 90ms, sits between 150Hz and 2kHz (the range a phone
+ * speaker actually reproduces), and peaks well below the music-free silence it
+ * interrupts. Silence around a tap is what makes it read as touch.
  */
 
 const STORE_KEY = 'ddrecap:sound';
 
-/** a small room: 0.42s of exponentially decaying, darkened noise */
+/** pink noise: white noise is hiss, pink has body — the difference between a
+ *  fingertip and a tape hiss */
+function makePinkNoise(ctx: BaseAudioContext, seconds = 2) {
+	const frames = ctx.sampleRate * seconds;
+	const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+	const data = buffer.getChannelData(0);
+	let b0 = 0,
+		b1 = 0,
+		b2 = 0,
+		b3 = 0,
+		b4 = 0,
+		b5 = 0,
+		b6 = 0;
+	for (let i = 0; i < frames; i++) {
+		const white = Math.random() * 2 - 1;
+		b0 = 0.99886 * b0 + white * 0.0555179;
+		b1 = 0.99332 * b1 + white * 0.0750759;
+		b2 = 0.969 * b2 + white * 0.153852;
+		b3 = 0.8665 * b3 + white * 0.3104856;
+		b4 = 0.55 * b4 + white * 0.5329522;
+		b5 = -0.7616 * b5 - white * 0.016898;
+		data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+		b6 = white * 0.115926;
+	}
+	return buffer;
+}
+
+/** a very small room: 90ms, dark. Just enough that a tap is not in a vacuum. */
 function makeRoom(ctx: BaseAudioContext) {
-	const seconds = 0.42;
-	const frames = Math.floor(ctx.sampleRate * seconds);
+	const frames = Math.floor(ctx.sampleRate * 0.09);
 	const ir = ctx.createBuffer(2, frames, ctx.sampleRate);
 	for (let channel = 0; channel < 2; channel++) {
 		const data = ir.getChannelData(channel);
 		let last = 0;
 		for (let i = 0; i < frames; i++) {
-			const t = i / frames;
-			// one-pole lowpass on the noise: a dark room, not a bright plate
-			last = last * 0.62 + (Math.random() * 2 - 1) * 0.38;
-			const decay = Math.pow(1 - t, 2.6);
-			data[i] = last * decay * (i < 24 ? i / 24 : 1);
+			last = last * 0.8 + (Math.random() * 2 - 1) * 0.2;
+			data[i] = last * Math.pow(1 - i / frames, 4);
 		}
 	}
 	return ir;
 }
 
-/** tiny deterministic-ish source of per-hit variation */
-const vary = (amount: number) => 1 + (Math.random() * 2 - 1) * amount;
+const jitter = (amount: number) => 1 + (Math.random() * 2 - 1) * amount;
 
-type NoiseOpts = {
-	at?: number;
-	dur?: number;
-	gain?: number;
-	/** band-pass centre, swept from `from` to `to` (and back if `to2` is set) */
-	from: number;
-	to: number;
-	to2?: number;
-	q?: number;
-	type?: BiquadFilterType;
-	attack?: number;
-	pan?: number;
-	send?: number;
-	curve?: 'perc' | 'swell' | 'flat';
-};
+/** band-passed pink noise loses most of its energy, so the voices need a lift
+ *  before they reach the compressor at a usable level */
+const LEVEL = 6.5;
 
-type ModalOpts = {
-	at?: number;
-	/** partials, in Hz; inharmonic ratios are what make metal sound like metal */
-	partials: { freq: number; decay: number; gain: number; type?: OscillatorType; detune?: number }[];
-	pan?: number;
-	send?: number;
-	detune?: number;
-};
+type Partial = { freq: number; decay: number; gain: number; detune?: number };
 
 class Sfx {
 	ctx: BaseAudioContext;
 	master: GainNode;
+	bus: GainNode | null = null;
+	enabled: boolean;
+	noise: AudioBuffer;
 	room: ConvolverNode;
 	roomIn: GainNode;
-	bus: GainNode | null = null;
-	enabled = true;
-	noise: AudioBuffer;
 
 	constructor(ctx: BaseAudioContext, enabled: boolean) {
 		this.ctx = ctx;
 		this.enabled = enabled;
 
+		// a tap should feel close and dry: compress, then stay quiet
+		const comp = ctx.createDynamicsCompressor();
+		comp.threshold.value = -24;
+		comp.knee.value = 18;
+		comp.ratio.value = 3;
+		comp.attack.value = 0.002;
+		comp.release.value = 0.12;
+
 		this.master = ctx.createGain();
-		this.master.gain.value = enabled ? 0.9 : 0;
-		this.master.connect(ctx.destination);
+		this.master.gain.value = enabled ? 0.55 : 0;
+		comp.connect(this.master).connect(ctx.destination);
+		this.roomIn = ctx.createGain();
+		this.roomIn.gain.value = 0.6;
+		this.roomIn.connect(comp);
+		this.comp = comp;
 
 		this.room = ctx.createConvolver();
 		this.room.buffer = makeRoom(ctx);
-		this.roomIn = ctx.createGain();
-		this.roomIn.gain.value = 0.9;
-		this.roomIn.connect(this.room).connect(this.master);
+		this.room.connect(this.roomIn);
 
-		// two seconds of noise, shared by every contact layer
-		const frames = ctx.sampleRate * 2;
-		this.noise = ctx.createBuffer(1, frames, ctx.sampleRate);
-		const data = this.noise.getChannelData(0);
-		for (let i = 0; i < frames; i++) data[i] = Math.random() * 2 - 1;
+		this.noise = makePinkNoise(ctx);
 	}
+
+	comp: DynamicsCompressorNode;
 
 	get t() {
 		return this.ctx.currentTime;
 	}
 
-	/* ------------------------------------------------------------ plumbing */
-
-	private sink(send: number): AudioNode {
-		// cues during a card go to its bus so they can be faded out together
-		return this.bus ?? this.master;
+	private sink(): AudioNode {
+		return this.bus ?? this.comp;
 	}
 
-	private output(env: AudioNode, send: number, pan: number) {
-		const target = this.bus ?? this.master;
-		let node: AudioNode = env;
-		if (pan !== 0 && 'createStereoPanner' in this.ctx) {
-			const panner = (this.ctx as AudioContext).createStereoPanner();
-			panner.pan.value = pan;
-			node = node.connect(panner);
-		}
-		node.connect(target);
+	private emit(node: AudioNode, send: number) {
+		node.connect(this.sink());
 		if (send > 0) {
-			const sendGain = this.ctx.createGain();
-			sendGain.gain.value = send;
-			node.connect(sendGain).connect(this.roomIn);
+			const gain = this.ctx.createGain();
+			gain.gain.value = send;
+			node.connect(gain).connect(this.room);
 		}
 	}
 
-	/** contact: a band of noise, usually swept */
-	noiseHit(o: NoiseOpts) {
+	/** contact + body + optional air: the whole palette is variations on this */
+	private hit(o: {
+		at?: number;
+		gain: number;
+		pitch?: number;
+		partials: Partial[];
+		send?: number;
+		contactFrom?: number;
+		contactTo?: number;
+		contactDur?: number;
+		airGain?: number;
+	}) {
 		const start = this.t + (o.at ?? 0);
-		const dur = o.dur ?? 0.05;
-		const peak = (o.gain ?? 0.12) * vary(0.08);
+		const pitch = o.pitch ?? 1;
+		const gain = o.gain * LEVEL * jitter(0.1);
 
+		// contact: pink noise, low and short — a fingertip, not a snare
 		const src = this.ctx.createBufferSource();
 		src.buffer = this.noise;
 		src.loop = true;
-		src.playbackRate.value = vary(0.05);
+		src.playbackRate.value = jitter(0.06);
 
-		const filter = this.ctx.createBiquadFilter();
-		filter.type = o.type ?? 'bandpass';
-		filter.Q.value = o.q ?? 1.1;
-		filter.frequency.setValueAtTime(o.from, start);
-		filter.frequency.exponentialRampToValueAtTime(Math.max(80, o.to), start + dur);
-		if (o.to2) {
-			filter.frequency.exponentialRampToValueAtTime(Math.max(80, o.to2), start + dur * 2);
-		}
+		const band = this.ctx.createBiquadFilter();
+		band.type = 'bandpass';
+		band.Q.value = 0.9;
+		band.frequency.setValueAtTime((o.contactFrom ?? 1800) * pitch, start);
+		band.frequency.exponentialRampToValueAtTime(
+			Math.max(120, (o.contactTo ?? 900) * pitch),
+			start + (o.contactDur ?? 0.012)
+		);
 
-		const env = this.ctx.createGain();
-		const attack = Math.min(o.attack ?? 0.0015, dur * 0.4);
-		env.gain.setValueAtTime(0.0001, start);
-		env.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), start + attack);
-		if (o.curve === 'swell') {
-			env.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), start + dur * 0.7);
-			env.gain.exponentialRampToValueAtTime(0.0001, start + dur * 2);
-		} else if (o.curve === 'flat') {
-			env.gain.setValueAtTime(Math.max(peak, 0.0002), start + dur);
-			env.gain.exponentialRampToValueAtTime(0.0001, start + dur * 1.6);
-		} else {
-			env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-		}
+		const contactEnv = this.ctx.createGain();
+		contactEnv.gain.setValueAtTime(0.0001, start);
+		contactEnv.gain.exponentialRampToValueAtTime(gain * 1.6, start + 0.0012);
+		contactEnv.gain.exponentialRampToValueAtTime(0.0001, start + (o.contactDur ?? 0.012));
 
-		src.connect(filter).connect(env);
-		this.output(env, o.send ?? 0, o.pan ?? 0);
+		src.connect(band).connect(contactEnv);
+		this.emit(contactEnv, o.send ?? 0.04);
 		src.start(start);
-		src.stop(start + dur * 2.6 + 0.05);
-	}
+		src.stop(start + 0.06);
 
-	/** body: damped partials, each with its own decay */
-	modal(o: ModalOpts) {
-		const start = this.t + (o.at ?? 0);
-		const detune = (o.detune ?? 0) + (Math.random() * 2 - 1) * 6;
-
+		// body: one or two modes, always damped fast
 		for (const p of o.partials) {
 			const osc = this.ctx.createOscillator();
-			osc.type = p.type ?? 'sine';
-			osc.frequency.setValueAtTime(p.freq * vary(0.004), start);
-			osc.detune.value = detune + (p.detune ?? 0) + (Math.random() * 2 - 1) * 4;
+			osc.type = 'sine';
+			osc.frequency.setValueAtTime(p.freq * pitch * jitter(0.004), start);
+			osc.detune.value = (p.detune ?? 0) + (Math.random() * 2 - 1) * 6;
 
 			const env = this.ctx.createGain();
-			const attack = Math.min(0.002, p.decay * 0.2);
 			env.gain.setValueAtTime(0.0001, start);
-			env.gain.exponentialRampToValueAtTime(Math.max(p.gain, 0.0002), start + attack);
+			env.gain.exponentialRampToValueAtTime(Math.max(p.gain * gain, 0.0002), start + 0.002);
 			env.gain.exponentialRampToValueAtTime(0.0001, start + p.decay);
 
 			osc.connect(env);
-			this.output(env, o.send ?? 0, o.pan ?? 0);
+			this.emit(env, (o.send ?? 0.04) * 0.6);
 			osc.start(start);
-			osc.stop(start + p.decay + 0.03);
+			osc.stop(start + p.decay + 0.02);
+		}
+
+		// air: a little low noise under it, the weight of the thing
+		if (o.airGain) {
+			const air = this.ctx.createBufferSource();
+			air.buffer = this.noise;
+			air.loop = true;
+			const low = this.ctx.createBiquadFilter();
+			low.type = 'lowpass';
+			low.frequency.value = 260 * pitch;
+			low.Q.value = 0.5;
+			const env = this.ctx.createGain();
+			env.gain.setValueAtTime(0.0001, start);
+			env.gain.exponentialRampToValueAtTime(o.airGain, start + 0.004);
+			env.gain.exponentialRampToValueAtTime(0.0001, start + 0.075);
+			air.connect(low).connect(env);
+			this.emit(env, 0.02);
+			air.start(start);
+			air.stop(start + 0.1);
 		}
 	}
 
-	/** a drop in pitch: the weight under a hit */
-	thump(at: number, from = 140, to = 46, dur = 0.13, gain = 0.16, send = 0.05) {
-		const start = this.t + at;
-		const osc = this.ctx.createOscillator();
-		osc.type = 'sine';
-		osc.frequency.setValueAtTime(from * vary(0.05), start);
-		osc.frequency.exponentialRampToValueAtTime(to, start + dur);
+	/* ---------------------------------------------------------------- voices */
 
-		const env = this.ctx.createGain();
-		env.gain.setValueAtTime(0.0001, start);
-		env.gain.exponentialRampToValueAtTime(gain, start + 0.006);
-		env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-
-		osc.connect(env);
-		this.output(env, send, 0);
-		osc.start(start);
-		osc.stop(start + dur + 0.03);
+	/** a card settling into place: one tap, and the deck's weight under it */
+	settle(at = 0) {
+		this.hit({
+			at,
+			gain: 0.14,
+			pitch: 0.82,
+			contactFrom: 1500,
+			contactTo: 700,
+			contactDur: 0.016,
+			partials: [
+				{ freq: 196, decay: 0.045, gain: 0.5 },
+				{ freq: 311, decay: 0.028, gain: 0.22, detune: 11 }
+			],
+			airGain: 0.05,
+			send: 0.05
+		});
 	}
 
-	/* ---------------------------------------------------------------- cues */
-
-	/** the deck moving: a body passing the listener, and the felt landing */
-	cardMove(direction: 1 | -1) {
-		const up = direction > 0;
-		const side = up ? 0.22 : -0.22;
-
-		// approach: bright while it comes at you, dark as it passes
-		this.noiseHit({
-			from: up ? 420 : 2100,
-			to: up ? 2100 : 420,
-			to2: up ? 520 : 300,
-			dur: 0.34,
+	/** a value chip arriving: the same tap, a shade brighter and quieter */
+	chip(at: number) {
+		this.hit({
+			at,
 			gain: 0.075,
-			q: 0.75,
-			attack: 0.05,
-			curve: 'swell',
-			pan: side * 0.5,
-			send: 0.12
+			pitch: 1.15,
+			contactFrom: 2000,
+			contactTo: 1100,
+			contactDur: 0.01,
+			partials: [
+				{ freq: 330, decay: 0.03, gain: 0.42 },
+				{ freq: 495, decay: 0.018, gain: 0.18, detune: -9 }
+			],
+			send: 0.03
 		});
-
-		// air under it, so it has size
-		this.noiseHit({
-			from: 240,
-			to: 130,
-			dur: 0.4,
-			gain: 0.05,
-			q: 0.6,
-			type: 'lowpass',
-			attack: 0.09,
-			curve: 'swell',
-			send: 0.06
-		});
-
-		// the card landing on the deck: felt, not plastic
-		this.noiseHit({
-			at: 0.26,
-			from: 900,
-			to: 260,
-			dur: 0.07,
-			gain: 0.1,
-			q: 0.9,
-			attack: 0.002,
-			send: 0.1
-		});
-		this.thump(0.26, 118, 48, 0.12, 0.13, 0.08);
 	}
 
-	/** a line of copy: a fingertip on card stock */
-	line(i: number, at: number) {
-		const step = Math.min(i, 6);
-		const centre = 2100 + step * 180;
-		this.noiseHit({
+	/** an achievement: pressed on twice, paper under the thumb */
+	press(at: number, step: number) {
+		// each badge sits a step lower, so a run of them falls instead of chanting
+		const pitch = 1 - Math.min(step, 5) * 0.045;
+		this.hit({
 			at,
-			from: centre,
-			to: centre * 1.25,
-			dur: 0.035,
-			gain: 0.062,
-			q: 1.5,
-			attack: 0.0012,
+			gain: 0.15,
+			pitch,
+			contactFrom: 1700,
+			contactTo: 820,
+			contactDur: 0.018,
+			partials: [
+				{ freq: 174, decay: 0.06, gain: 0.55 },
+				{ freq: 289, decay: 0.036, gain: 0.24, detune: 13 }
+			],
+			airGain: 0.06,
 			send: 0.05
 		});
-		// the card stock under the fingertip
-		this.modal({
-			at,
-			partials: [
-				{ freq: 430 + step * 12, decay: 0.045, gain: 0.035 },
-				{ freq: 690, decay: 0.025, gain: 0.018 }
-			],
-			detune: -12 + step * 3
+		// the second, softer touch: this is what makes it feel pressed rather than struck
+		this.hit({
+			at: at + 0.055,
+			gain: 0.06,
+			pitch: pitch * 1.06,
+			contactFrom: 2400,
+			contactTo: 1500,
+			contactDur: 0.008,
+			partials: [{ freq: 262, decay: 0.02, gain: 0.3 }],
+			send: 0.02
 		});
 	}
 
-	/** a value chip: struck brass */
-	coin(at: number) {
-		// contact: a scratch of metal, wide enough to read on a phone speaker
-		this.noiseHit({
-			at,
-			from: 6400,
-			to: 2600,
-			dur: 0.03,
-			gain: 0.085,
-			q: 0.6,
-			attack: 0.001,
-			send: 0.06
+	/** a button: the smallest tap in the kit */
+	tap() {
+		this.hit({
+			gain: 0.06,
+			pitch: 1.3,
+			contactFrom: 2400,
+			contactTo: 1400,
+			contactDur: 0.008,
+			partials: [{ freq: 380, decay: 0.022, gain: 0.35 }],
+			send: 0.02
 		});
-		this.noiseHit({ at, from: 1500, to: 3400, dur: 0.02, gain: 0.05, q: 0.8 });
-		// bars ring inharmonic: 1 : 1.47 : 2.09 : 2.93, each mode its own decay
-		this.modal({
-			at,
-			partials: [
-				{ freq: 1420, decay: 0.26, gain: 0.04, detune: -7 },
-				{ freq: 2087, decay: 0.19, gain: 0.03, detune: 5 },
-				{ freq: 2968, decay: 0.12, gain: 0.022, detune: -11 },
-				{ freq: 4161, decay: 0.075, gain: 0.014, detune: 9 }
-			],
-			send: 0.2
-		});
-		this.thump(at, 300, 190, 0.04, 0.035, 0);
-	}
-
-	/**
-	 * An achievement pressed onto the card: contact, felt thump, wooden knock,
-	 * a brass body that rings, a slap of paper, and a small sparkle. The point is
-	 * that it is *several* materials at once, which is what makes a stamp read as
-	 * an object instead of a beep.
-	 */
-	stamp(at: number) {
-		// contact
-		this.noiseHit({ at, from: 3600, to: 1800, dur: 0.02, gain: 0.14, q: 0.7, send: 0.05 });
-		// weight
-		this.thump(at, 150, 44, 0.16, 0.2, 0.08);
-		// the wooden block it lands on
-		this.modal({
-			at,
-			partials: [
-				{ freq: 470, decay: 0.09, gain: 0.07 },
-				{ freq: 731, decay: 0.06, gain: 0.045 }
-			]
-		});
-		// brass: inharmonic, each partial decaying at its own rate
-		this.modal({
-			at: at + 0.008,
-			partials: [
-				{ freq: 1789, decay: 0.55, gain: 0.045 },
-				{ freq: 2683, decay: 0.4, gain: 0.03 },
-				{ freq: 3901, decay: 0.24, gain: 0.018 },
-				{ freq: 5267, decay: 0.16, gain: 0.012 }
-			],
-			send: 0.3,
-			detune: 4
-		});
-		// the paper slap of a badge being pressed down
-		this.noiseHit({
-			at: at + 0.012,
-			from: 2800,
-			to: 900,
-			dur: 0.05,
-			gain: 0.07,
-			q: 0.9,
-			send: 0.08
-		});
-		// sparkle: short bell-like partials, not a melody
-		[1174, 1568, 2093].forEach((f, i) => {
-			this.modal({
-				at: at + 0.07 + i * 0.06,
-				partials: [
-					{ freq: f, decay: 0.2, gain: 0.032 },
-					{ freq: f * 2.71, decay: 0.12, gain: 0.014 }
-				],
-				pan: i === 0 ? -0.2 : i === 2 ? 0.2 : 0,
-				send: 0.25
-			});
-		});
-	}
-
-	/** the summary card: one struck bell */
-	bell(at = 0) {
-		this.noiseHit({ at, from: 4600, to: 2600, dur: 0.02, gain: 0.05, q: 0.6, send: 0.2 });
-		// bell ratios (1 : 2.76 : 5.4 : 8.93) — inharmonic on purpose
-		this.modal({
-			at,
-			partials: [
-				{ freq: 523.25, decay: 1.9, gain: 0.06 },
-				{ freq: 1444.2, decay: 1.35, gain: 0.04 },
-				{ freq: 2825.6, decay: 0.85, gain: 0.022 },
-				{ freq: 4672.6, decay: 0.5, gain: 0.012 }
-			],
-			send: 0.5
-		});
-	}
-
-	/** the new-year card: air moving, and a couple of small bells in it */
-	snow(at = 0) {
-		this.noiseHit({
-			at,
-			from: 1100,
-			to: 320,
-			dur: 1.3,
-			gain: 0.05,
-			q: 0.55,
-			attack: 0.35,
-			curve: 'swell',
-			send: 0.35
-		});
-		[1568, 2349].forEach((f, i) => {
-			this.modal({
-				at: at + 0.2 + i * 0.22,
-				partials: [
-					{ freq: f, decay: 0.7, gain: 0.025 },
-					{ freq: f * 2.76, decay: 0.4, gain: 0.01 }
-				],
-				pan: i ? 0.25 : -0.25,
-				send: 0.45
-			});
-		});
-	}
-
-	/** data is ready: a wooden press, then a struck pair, no beeping */
-	ready() {
-		// press it down
-		this.thock(0, 0.1);
-		this.noiseHit({ at: 0.02, from: 1200, to: 420, dur: 0.12, gain: 0.05, q: 0.5, send: 0.1 });
-		// then a plate rings: inharmonic, with the contact that starts it
-		this.noiseHit({
-			at: 0.1,
-			from: 4200,
-			to: 1500,
-			dur: 0.04,
-			gain: 0.085,
-			q: 0.55,
-			send: 0.12
-		});
-		this.modal({
-			at: 0.1,
-			partials: [
-				{ freq: 523, decay: 0.38, gain: 0.034, detune: -6 },
-				{ freq: 769, decay: 0.28, gain: 0.025, detune: 8 },
-				{ freq: 1132, decay: 0.19, gain: 0.017, detune: -13 },
-				{ freq: 1621, decay: 0.12, gain: 0.011, detune: 11 }
-			],
-			send: 0.35
-		});
-	}
-
-	/** a button: wood and felt */
-	click() {
-		this.thock(0, 0.075);
-	}
-
-	/** loading bar quarter marks: the quietest card tick */
-	tick(at = 0) {
-		this.noiseHit({ at, from: 2600, to: 3200, dur: 0.022, gain: 0.032, q: 1.8, send: 0.03 });
-	}
-
-	private thock(at: number, gain: number) {
-		// the contact is the loudest part of a knock; the modes only colour it
-		this.noiseHit({
-			at,
-			from: 2800,
-			to: 900,
-			dur: 0.022,
-			gain: gain * 1.25,
-			q: 0.55,
-			attack: 0.001,
-			send: 0.05
-		});
-		this.noiseHit({ at, from: 700, to: 320, dur: 0.03, gain: gain * 0.5, q: 0.6 });
-		this.modal({
-			at,
-			partials: [
-				{ freq: 318, decay: 0.05, gain: gain * 0.4, detune: -9 },
-				{ freq: 497, decay: 0.032, gain: gain * 0.26, detune: 12 }
-			],
-			send: 0.1
-		});
-		this.thump(at, 200, 110, 0.045, gain * 0.45, 0);
 	}
 }
 
@@ -498,11 +314,10 @@ export function setSoundEnabled(on: boolean) {
 	} catch {
 		/* private mode */
 	}
-	if (sfx) sfx.master.gain.setTargetAtTime(on ? 0.9 : 0, sfx.ctx.currentTime, 0.03);
+	if (sfx) sfx.master.gain.setTargetAtTime(on ? 0.55 : 0, sfx.ctx.currentTime, 0.03);
 	if (!on) killBatch();
 }
 
-/** Build the context from inside a click. Safe to call repeatedly. */
 export function unlock() {
 	loadSoundPreference();
 	if (!sfx) {
@@ -510,8 +325,7 @@ export function unlock() {
 			window.AudioContext ??
 			(window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
 		if (!Ctor) return;
-		const ctx = new Ctor({ latencyHint: 'interactive' });
-		sfx = new Sfx(ctx, enabled);
+		sfx = new Sfx(new Ctor({ latencyHint: 'interactive' }), enabled);
 	}
 	ensureRunning(sfx.ctx);
 }
@@ -521,8 +335,7 @@ function ensureRunning(ctx: BaseAudioContext) {
 }
 
 function live(): Sfx | null {
-	if (!enabled) return null;
-	if (!sfx) return null;
+	if (!enabled || !sfx) return null;
 	ensureRunning(sfx.ctx);
 	return sfx;
 }
@@ -531,14 +344,13 @@ export function killBatch() {
 	if (batch && sfx) {
 		const dying = batch;
 		dying.gain.setTargetAtTime(0, sfx.ctx.currentTime, 0.02);
-		setTimeout(() => dying.disconnect(), 500);
+		setTimeout(() => dying.disconnect(), 400);
 	}
 	batch = null;
 	if (sfx) sfx.bus = null;
 }
 
-/** a fresh bus for the card that just became current */
-export function beginCard(direction: 1 | -1) {
+export function beginCard() {
 	const s = live();
 	if (!s) return;
 	killBatch();
@@ -546,7 +358,7 @@ export function beginCard(direction: 1 | -1) {
 	bus.connect(s.master);
 	batch = bus;
 	s.bus = bus;
-	s.cardMove(direction);
+	s.settle();
 }
 
 const withBus = (fn: (s: Sfx) => void) => {
@@ -555,46 +367,39 @@ const withBus = (fn: (s: Sfx) => void) => {
 	fn(s);
 };
 
-export const line = (i: number, at: number) => withBus((s) => s.line(i, at));
-export const coin = (at: number) => withBus((s) => s.coin(at));
-export const stamp = (at: number) => withBus((s) => s.stamp(at));
-export const bell = (at = 0) => withBus((s) => s.bell(at));
-export const snow = (at = 0) => withBus((s) => s.snow(at));
-export const ready = () => withBus((s) => s.ready());
-export const click = () => withBus((s) => s.click());
-export const tick = (at = 0) => withBus((s) => s.tick(at));
+export const chip = (at: number) => withBus((s) => s.chip(at));
+export const press = (at: number, step: number) => withBus((s) => s.press(at, step));
+export const tap = () => withBus((s) => s.tap());
+export const settle = (at = 0) => withBus((s) => s.settle(at));
+
+/** the older, louder cue names the page still calls: all silent now */
+export const line = () => {};
+export const coin = () => {};
+export const stamp = () => {};
+export const bell = () => {};
+export const snow = () => {};
+export const ready = () => {};
+export const click = tap;
+export const tick = () => {};
 
 /* ------------------------------------------------------------- dev harness */
 
-/**
- * Render every cue offline and hand back WAVs, so the kit can be looked at
- * (waveform, spectrum, loudness) without a speaker in the loop. Only called by
- * the `?sfx` dev hook in the page.
- */
 export async function renderKit(): Promise<Record<string, string>> {
 	const cues: Record<string, (s: Sfx) => void> = {
-		card_forward: (s) => s.cardMove(1),
-		card_back: (s) => s.cardMove(-1),
-		line_0: (s) => s.line(0, 0),
-		line_3: (s) => s.line(3, 0),
-		coin: (s) => s.coin(0),
-		stamp: (s) => s.stamp(0),
-		bell: (s) => s.bell(0),
-		snow: (s) => s.snow(0),
-		ready: (s) => s.ready(),
-		click: (s) => s.click(),
-		tick: (s) => s.tick(0)
+		settle: (s) => s.settle(),
+		chip: (s) => s.chip(0),
+		press_1: (s) => s.press(0, 0),
+		press_4: (s) => s.press(0, 4),
+		tap: (s) => s.tap()
 	};
-
 	const out: Record<string, string> = {};
 	for (const [name, cue] of Object.entries(cues)) {
 		const rate = 48000;
-		const ctx = new OfflineAudioContext(2, rate * 3, rate);
+		const ctx = new OfflineAudioContext(2, rate * 1, rate);
 		const s = new Sfx(ctx, true);
 		s.bus = null;
 		cue(s);
-		const buffer = await ctx.startRendering();
-		out[name] = encodeWav(buffer);
+		out[name] = encodeWav(await ctx.startRendering());
 	}
 	return out;
 }
@@ -630,9 +435,8 @@ function encodeWav(buffer: AudioBuffer) {
 	}
 	let binary = '';
 	const bytes = new Uint8Array(data.buffer);
-	const chunk = 0x8000;
-	for (let i = 0; i < bytes.length; i += chunk) {
-		binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+	for (let i = 0; i < bytes.length; i += 0x8000) {
+		binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
 	}
 	return btoa(binary);
 }
