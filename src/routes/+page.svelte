@@ -628,45 +628,42 @@
 			if (currentCard == current) {
 				scrollToCard(currentCard);
 			}
+		} else if (totalCards && currentCard == totalCards.cards.length - 1) {
+			// the summary is the share card: a tap copies the link. It does not flip
+			// the card open, and there is nothing on it to hide.
+			unlockSound();
+			sfxClick();
+			const text = m.page_share({
+				name: data.name!,
+				year: data.year,
+				link: shareableUrl!
+			});
+
+			try {
+				if (navigator.canShare && navigator.canShare()) {
+					navigator.share({
+						title: m.page_ddnet_recap_for({ player: data.name!, year: data.year }),
+						text: text,
+						url: shareableUrl
+					});
+				}
+			} catch {}
+
+			try {
+				navigator.clipboard.writeText(text);
+				shareInfo = m.page_share_copied();
+				setTimeout(() => {
+					shareInfo = '';
+				}, 2000);
+			} catch {
+				shareError = m.page_share_failed();
+				setTimeout(() => {
+					shareError = '';
+				}, 2000);
+			}
 		} else {
 			showContent = !showContent;
 			if (!showContent) killBatch();
-
-			if (totalCards && currentCard == totalCards.cards.length - 1) {
-				unlockSound();
-				sfxClick();
-				const text = m.page_share({
-					name: data.name!,
-					year: data.year,
-					link: shareableUrl!
-				});
-
-				try {
-					if (navigator.canShare && navigator.canShare()) {
-						navigator.share({
-							title: m.page_ddnet_recap_for({
-								player: data.name!,
-								year: data.year
-							}),
-							text: text,
-							url: shareableUrl
-						});
-					}
-				} catch {}
-
-				try {
-					navigator.clipboard.writeText(text);
-					shareInfo = m.page_share_copied();
-					setTimeout(() => {
-						shareInfo = '';
-					}, 2000);
-				} catch {
-					shareError = m.page_share_failed();
-					setTimeout(() => {
-						shareError = '';
-					}, 2000);
-				}
-			}
 		}
 		draggingPointer = null;
 	};
@@ -1732,6 +1729,15 @@
 	.card.is-future .stagger {
 		transition-delay: 0ms;
 		transition-duration: 260ms;
+	}
+
+	/* tapping to hide clears the frame at once: the stagger delays belong to the
+	   entrance, and waiting 820ms + 240ms per badge to hide them reads as lag */
+	.card.is-current:not(.is-revealed) .stagger,
+	.card.is-current:not(.is-revealed) .badge-in,
+	.card.is-current:not(.is-revealed) .tee-in {
+		transition-delay: 0ms;
+		transition-duration: 180ms;
 	}
 
 	/* achievements are stamped on after the copy has landed — they come in
