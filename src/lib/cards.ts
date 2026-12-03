@@ -1801,7 +1801,7 @@ const generateCardsInternal = async (
 				times === mapsImproved
 					? {
 							type: 'b',
-							text: m.unit_maps({ count: mapsImproved }),
+							text: m.card_pb_verse_2({ maps: mapsImproved }),
 							bg: '#f1faee',
 							color: '#000',
 							rotation: -2

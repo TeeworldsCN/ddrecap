@@ -1,40 +1,33 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"card_biggest_improvement_verse_1": "At {date}, you've made your biggest improvement with this record",
-	"card_biggest_improvement_verse_2": "breaking your previous record <span class=\"font-semibold text-orange-400\">{time}</span> made at {date}",
-	"card_biggest_improvement_verse_3": "Achieving an improvement of",
+	"card_biggest_improvement_verse_1": "On {date}, you set this record—your biggest improvement of the year",
+	"card_biggest_improvement_verse_2": "beating your previous record of <span class=\"font-semibold text-orange-400\">{time}</span>, set on {date}",
+	"card_biggest_improvement_verse_3": "Your time improved by",
 	"card_chart_completion": "and completion rate",
-	"card_chart_points": "Your {year} Point Trend",
-	"card_chart_top_maps": "Your {year} Top 5 Most Finished Maps",
+	"card_chart_points": "How Your Points Grew in {year}",
+	"card_chart_top_maps": "Your Top 5 Maps by Finishes in {year}",
 	"card_chart_types": "Your {year} Map Activity",
 	"card_chart_slowest_finishes": "Your {year} Slowest Finishes",
-	"card_comeback_verse_1": "You didn't finish a single map for",
-	"card_comeback_verse_2": "back on {date}",
-	"card_comeback_verse_3": "first map: <span class=\"font-semibold text-orange-400\">{map}</span>",
+	"card_comeback_verse_1": "You went without finishing a single map for",
+	"card_comeback_verse_2": "until you returned on {date}",
+	"card_comeback_verse_3": "First map back: <span class=\"font-semibold text-orange-400\">{map}</span>",
 	"card_distinct_teammates_verse_1": "This year, you've teamed up with",
 	"card_distinct_teammates_verse_2": "{count} different Tees",
 	"card_distinct_teammates_verse_3": "A truly powerful squad!",
 	"card_finishes_verse_1": "You've been on fire this year, crossing the finish line a total of",
 	"card_finishes_verse_2": [
 		{
-			"declarations": [
-				"input count",
-				"local plural = count: plural"
-			],
+			"declarations": ["input count", "local plural = count: plural"],
 			"match": {
-				"plural=*": "Out of those, <span class=\"text-orange-400\">{count} times</span> happened",
-				"plural=one": "Out of those, <span class=\"text-orange-400\">{count} time</span> happened"
+				"plural=*": "Of those, you crossed the finish line <span class=\"text-orange-400\">{count} times</span>",
+				"plural=one": "Of those, you crossed the finish line <span class=\"text-orange-400\">{count} time</span>"
 			},
-			"selectors": [
-				"plural"
-			]
+			"selectors": ["plural"]
 		}
 	],
 	"card_finishes_verse_2_period": [
 		{
-			"declarations": [
-				"input period"
-			],
+			"declarations": ["input period"],
 			"match": {
 				"period=afternoon": "in the afternoon",
 				"period=dawn": "before dawn",
@@ -43,166 +36,191 @@
 				"period=morning": "in the morning",
 				"period=night": "at night"
 			},
-			"selectors": [
-				"period"
-			]
+			"selectors": ["period"]
 		}
 	],
-	"card_finishes_verse_3": "Does this time hold special significance for you?",
-	"card_first_finish_verse_1": "Do you remember? At",
-	"card_first_finish_verse_2": "you crossed the finished line of <span class=\"font-semibold text-orange-400\">{map}</span>",
-	"card_first_finish_verse_3": "This is your first finish ever. That means you have joined DDNet for",
+	"card_finishes_verse_3": "Does that time of day mean something special to you?",
+	"card_first_finish_verse_1": "Do you remember? On",
+	"card_first_finish_verse_2": "you reached the finish line in <span class=\"font-semibold text-orange-400\">{map}</span>",
+	"card_first_finish_verse_3": "That was your first-ever finish. You've been part of DDNet for",
 	"card_level_designer_verse_1": "This year, you've helped bring to life",
 	"card_level_designer_verse_2": "Your creations include: {maps}",
 	"card_level_designer_verse_3": "Thank you for your contributions",
-	"card_map_type_verse_1": "Your most played map type is",
+	"card_map_type_verse_1": "You finished maps of this type most often:",
 	"card_map_type_verse_2": [
 		{
-			"declarations": [
-				"input count",
-				"input type",
-				"local plural = count: plural"
-			],
+			"declarations": ["input count", "input type", "local plural = count: plural"],
 			"match": {
-				"plural=*": "This year, you've crossed the finish line of {type} maps <span class=\"font-semibold text-orange-400\">{count} times</span>",
-				"plural=one": "This year, you've crossed the finish line of {type} maps <span class=\"font-semibold text-orange-400\">{count} time</span>"
+				"plural=*": "This year, you finished {type} maps <span class=\"font-semibold text-orange-400\">{count} times</span>",
+				"plural=one": "This year, you finished {type} maps <span class=\"font-semibold text-orange-400\">{count} time</span>"
 			},
-			"selectors": [
-				"plural"
-			]
+			"selectors": ["plural"]
 		}
 	],
 	"card_map_type_verse_fun": "You seem to have discovered the true way to play DDNet",
-	"card_map_verse_1": "Your most played map is",
+	"card_map_verse_1": "The map you finished most often is",
 	"card_map_verse_2": [
 		{
-			"declarations": [
-				"input finishes",
-				"local plural = finishes: plural"
-			],
+			"declarations": ["input finishes", "local plural = finishes: plural"],
 			"match": {
-				"plural=*": "You crossed its finish line <span class=\"font-semibold text-orange-400\">{finishes} times</span>. You must have a soft spot for this map!",
-				"plural=one": "You crossed its finish line <span class=\"font-semibold text-orange-400\">{finishes} time</span>. You must have a soft spot for this map!"
+				"plural=*": "You crossed its finish line <span class=\"font-semibold text-orange-400\">{finishes} times</span>. You must have a soft spot for it!",
+				"plural=one": "You crossed its finish line <span class=\"font-semibold text-orange-400\">{finishes} time</span>. You must have a soft spot for it!"
 			},
-			"selectors": [
-				"plural"
-			]
+			"selectors": ["plural"]
 		}
 	],
 	"card_monthly_verse_1": "Your most active month is",
-	"card_monthly_verse_2": "You've spent <span class=\"font-semibold text-orange-400\">{percent}</span> of your playtime in this month",
+	"card_monthly_verse_2": "This month accounted for <span class=\"font-semibold text-orange-400\">{percent}</span> of your finishes",
 	"card_new_map_verse_1": [
 		{
-			"declarations": [
-				"input completed",
-				"input total",
-				"local plural = total: plural"
-			],
+			"declarations": ["input completed", "input total", "local plural = total: plural"],
 			"match": {
-				"plural=*": "Among the <span class=\"text-orange-400\">{total} new challenging maps</span> released this year,<br>you successfully completed <span class=\"font-semibold text-orange-400\">{completed}</span> of them",
-				"plural=one": "Among the <span class=\"text-orange-400\">{total} new challenging map</span> released this year,<br>you successfully completed <span class=\"font-semibold text-orange-400\">{completed}</span> of them"
+				"plural=*": "Of the <span class=\"text-orange-400\">{total} challenging new maps</span> released this year,<br>you finished <span class=\"font-semibold text-orange-400\">{completed}</span>",
+				"plural=one": "Of the <span class=\"text-orange-400\">{total} challenging new map</span> released this year,<br>you finished <span class=\"font-semibold text-orange-400\">{completed}</span>"
 			},
-			"selectors": [
-				"plural"
-			]
+			"selectors": ["plural"]
 		}
 	],
-	"card_new_map_verse_2": "This means you achieved a finish rate of",
+	"card_new_map_verse_2": "That's a completion rate of",
 	"card_new_map_verse_4": "Among these maps, you especially love",
 	"card_new_map_verse_5": "You finished this map <span class=\"font-semibold text-orange-400\">{count} times</span>",
 	"card_night_owl_verse_1": "There was a special moment<br>on <span class=\"font-semibold text-orange-400\">{date}</span>",
 	"card_night_owl_verse_2": "You took {time} to complete <span class=\"font-semibold text-orange-400\">{map}</span><br>and crossed the finish line at",
 	"card_night_owl_verse_3": "While the sky is dark, your passion burns bright",
-	"card_night_owl_verse_4": "Do you still remember the effort you put in at that moment?",
+	"card_night_owl_verse_4": "Do you still remember all the effort you put in?",
 	"card_no_points_verse_1": "By the end of {year}, you <span class=\"text-orange-400\">don't have any points</span> on record.",
-	"card_no_points_verse_2": "But we know you already started your journey. We hope you will enjoy your stay in DDNet.",
-	"card_peak_performer_verse_1": "In the new maps you've conquered this year, this one is truly a <span class=\"font-semibold text-orange-400\">career highlight</span> for you",
+	"card_no_points_verse_2": "But we know your journey has already begun. We hope you enjoy your time in DDNet.",
+	"card_peak_performer_verse_1": "Among the new maps you've conquered this year,<br>this one stands out as a <span class=\"font-semibold text-orange-400\">career highlight</span>",
 	"card_peak_performer_verse_2": "This success added a total of",
 	"card_peak_performer_verse_3": "This means you have mastered an insanely difficult map",
-	"card_peak_performer_verse_4": "May you not rest on these laurels,<br>but continue to push towards even greater challenges",
-	"card_points_verse": "By the end of {year}, <br>you've amassed a {word} total of {points} points",
-	"card_points_verse_a": "You kept it steady this year, <span class=\"font-semibold text-orange-400\">earned</span> an additional",
-	"card_points_verse_a_1000": "This year, you gave it your all, <span class=\"font-semibold text-orange-400\">reaped</span> an additional",
-	"card_points_verse_a_5000": "You went all out this year, <span class=\"font-semibold text-orange-400\">gained</span> an additional",
+	"card_peak_performer_verse_4": "Don't rest on your laurels—<br>keep pushing towards even greater challenges",
+	"card_points_verse": [
+		{
+			"declarations": ["input year", "input word", "input points", "local plural = points: plural"],
+			"match": {
+				"plural=*": "By the end of {year}, <br>you've amassed a {word} total of {points} points",
+				"plural=one": "By the end of {year}, <br>you've amassed a {word} total of {points} point"
+			},
+			"selectors": ["plural"]
+		}
+	],
+	"card_points_verse_a": "You kept it steady this year and <span class=\"font-semibold text-orange-400\">earned</span> another",
+	"card_points_verse_a_1000": "This year, you gave it your all and <span class=\"font-semibold text-orange-400\">reaped</span> another",
+	"card_points_verse_a_5000": "You went all out this year and <span class=\"font-semibold text-orange-400\">gained</span> another",
 	"card_points_verse_b": "The winds will guide you to greater heights. Believe in your potential, and you'll excel even further",
 	"card_points_verse_b_2": "Through determination and effort, you have proven your worth. Challenges are no obstacle for you",
 	"card_points_verse_b_3": "Reaching the peak, you become the embodiment of skill and expertise. Your mastery is unmatched",
-	"card_points_verse_new": "This year, {year}, is your first year in the game, and you've earned a {word} total of",
+	"card_points_verse_new": "In {year}, your first year in DDNet, you earned a {word} total of",
 	"card_points_word": "gratifying",
 	"card_points_word_10000": "colossal",
 	"card_points_word_3000": "considerable",
-	"card_returning_voyage_verse_1": "By the end of {year},<br>you have {points} points on record",
-	"card_returning_voyage_verse_2": "Compared to last year,<br>you have earned <span class=\"font-semibold text-orange-400\">no new points</span>",
+	"card_returning_voyage_verse_1": [
+		{
+			"declarations": ["input year", "input points", "local plural = points: plural"],
+			"match": {
+				"plural=*": "By the end of {year},<br>you have {points} points on record",
+				"plural=one": "By the end of {year},<br>you have {points} point on record"
+			},
+			"selectors": ["plural"]
+		}
+	],
+	"card_returning_voyage_verse_2": "Compared to last year,<br>your total has <span class=\"font-semibold text-orange-400\">not increased</span>",
 	"card_returning_voyage_verse_3": "It's been a while since your last adventure",
 	"card_returning_voyage_verse_4": "We sincerely hope to see you back in the game for",
 	"card_returning_voyage_verse_5": "new adventures",
 	"card_ring_verse_1": "A whole year, looped into one ring",
-	"card_ring_verse_2": "on <span class=\"font-semibold text-orange-400\">{days}</span> of {total} days you crossed a finish line",
-	"card_ring_verse_3": "longest unbroken run: <span class=\"font-semibold text-orange-400\">{streak} days</span>",
+	"card_ring_verse_2": "You crossed a finish line on <span class=\"font-semibold text-orange-400\">{days}</span> of {total} days",
+	"card_ring_verse_3": [
+		{
+			"declarations": ["input streak", "local plural = streak: plural"],
+			"match": {
+				"plural=*": "Longest unbroken streak: <span class=\"font-semibold text-orange-400\">{streak} days</span>",
+				"plural=one": "Longest unbroken streak: <span class=\"font-semibold text-orange-400\">{streak} day</span>"
+			},
+			"selectors": ["plural"]
+		}
+	],
 	"card_pb_verse_1": "You broke your own records",
-	"card_pb_verse_2": "on {maps} maps",
-	"card_pb_verse_3": "and finished {maps} maps for the first time this year",
-	"card_session_verse_1": "Your longest stretch without a real break",
+	"card_pb_verse_2": [
+		{
+			"declarations": ["input maps", "local plural = maps: plural"],
+			"match": {
+				"plural=*": "across {maps} maps",
+				"plural=one": "across {maps} map"
+			},
+			"selectors": ["plural"]
+		}
+	],
+	"card_pb_verse_3": [
+		{
+			"declarations": ["input maps", "local plural = maps: plural"],
+			"match": {
+				"plural=*": "and you finished {maps} maps for the first time this year",
+				"plural=one": "and you finished {maps} map for the first time this year"
+			},
+			"selectors": ["plural"]
+		}
+	],
+	"card_session_verse_1": "Your longest session without a real break",
 	"card_session_verse_2": "{date}",
-	"card_session_verse_3": "{maps} different maps in it",
-	"card_runtime_verse_1": "All your race time this year totaled to",
-	"card_runtime_verse_extra": "Also, according to <span class=\"font-semibold text-orange-400\">ddstats.tw</span>, you have been online for {duration} this year",
-	"card_runtime_verse_weird": "Somehow your name appeared less than your race records. Perhaps you changed your name this year?",
-	"card_server_verse_1": "Your most played DDNet server is",
-	"card_server_verse_2": "You finished <span class=\"font-semibold text-orange-400\">{percent} of the races</span> in this server",
-	"card_server_verse_3": "Additionally, you also appeared in:<br>{servers}",
+	"card_session_verse_3": [
+		{
+			"declarations": ["input maps", "local plural = maps: plural"],
+			"match": {
+				"plural=*": "{maps} different maps along the way",
+				"plural=one": "{maps} different map along the way"
+			},
+			"selectors": ["plural"]
+		}
+	],
+	"card_runtime_verse_1": "All your finished races this year add up to",
+	"card_runtime_verse_extra": "Also, according to <span class=\"font-semibold text-orange-400\">ddstats.tw</span>, you spent {duration} online this year",
+	"card_runtime_verse_weird": "Somehow, your recorded online time is less than your total race time. Did you change your name this year?",
+	"card_server_verse_1": "The DDNet server where you finished the most maps is",
+	"card_server_verse_2": "<span class=\"font-semibold text-orange-400\">{percent} of your finishes</span> were on this server",
+	"card_server_verse_3": "You also appeared on:<br>{servers}",
 	"card_slowest_verse_1": "On {date}, you took",
 	"card_slowest_verse_2": "to complete {map}",
-	"card_slowest_verse_3": "This marks your <span class=\"font-semibold text-orange-400\">slowest completion record</span> this year.<br>Your resilience and determination helped you reach the end",
-	"card_slowest_verse_4": "Or perhaps,",
-	"card_slowest_verse_5_bonus": "was it some mysterious time magic at work?",
-	"card_slowest_verse_5_regular": "is this just a unique hobby of yours?",
+	"card_slowest_verse_3": "This was your <span class=\"font-semibold text-orange-400\">slowest finish</span> this year.<br>Your resilience and determination carried you to the end",
+	"card_slowest_verse_4": "Or was it",
+	"card_slowest_verse_5_bonus": "some mysterious time magic at work?",
+	"card_slowest_verse_5_regular": "simply your way of taking the scenic route?",
 	"card_speed_demon_verse_1": "You finished {map} only",
 	"card_speed_demon_verse_2": "after its release",
-	"card_speed_demon_verse_3a": "Like a speed demon, leaving only a blur in your path",
-	"card_speed_demon_verse_3b": "No map releases can escape your relentless pursuit",
-	"card_share_verse_1": "<span class=\"font-semibold text-orange-400\">{percent}%</span> of your finishes were a team race",
-	"card_share_verse_2": "the other {solo} were team 0",
+	"card_speed_demon_verse_3a": "Like a speed demon, you left nothing but a blur in your wake",
+	"card_speed_demon_verse_3b": "No new map can escape your relentless pursuit",
+	"card_share_verse_1": "<span class=\"font-semibold text-orange-400\">{percent}%</span> of your finishes were team races",
+	"card_share_verse_2": "Team 0 (solo): {solo}",
 	"card_speedrunner_verse_1": "On {date}, you finished a streak of",
-	"card_speedrunner_verse_2": "<span class=\"font-semibold text-orange-400\">within an hour</span>.<br>These are the maps you finished:",
+	"card_speedrunner_verse_2": "<span class=\"font-semibold text-orange-400\">within an hour</span>.<br>Here's the full run:",
 	"card_stack_verse_1": "You and {count} other Tees formed a stack of",
 	"card_stack_verse_2": "{count} Tees",
 	"card_stack_verse_3": "and finished {map} together on {date}",
 	"card_stack_verse_4": "The team: {members}",
-	"card_steady_progress_verse_1": "In the new maps you've finished this year,<br>this map stands out as your <span class=\"font-semibold text-orange-400\">shining moment</span>",
+	"card_steady_progress_verse_1": "Among the new maps you've finished this year,<br>this map stands out as your <span class=\"font-semibold text-orange-400\">shining moment</span>",
 	"card_steady_progress_verse_2": "By mastering this map, you've earned",
 	"card_steady_progress_verse_3": "Keep conquering new challenges,",
-	"card_steady_progress_verse_4": "and shine on even higher scoring maps",
+	"card_steady_progress_verse_4": "and shine on even higher-scoring maps",
 	"card_team_verse_1": "Every team race needs a trusty teammate!",
 	"card_team_verse_2": [
 		{
-			"declarations": [
-				"input count",
-				"local plural = count: plural"
-			],
+			"declarations": ["input count", "local plural = count: plural"],
 			"match": {
 				"plural=*": "is your best buddy.<br>You've finished together <span class=\"font-semibold text-orange-400\">{count} times</span>",
 				"plural=one": "is your best buddy.<br>You've finished together <span class=\"font-semibold text-orange-400\">{count} time</span>"
 			},
-			"selectors": [
-				"plural"
-			]
+			"selectors": ["plural"]
 		}
 	],
 	"card_team_verse_3": "Additionally,",
 	"card_team_verse_4": [
 		{
-			"declarations": [
-				"input count",
-				"local plural = count: plural"
-			],
+			"declarations": ["input count", "local plural = count: plural"],
 			"match": {
-				"plural=*": "is your second most teamed player. You've finished together <span class=\"font-semibold text-orange-400\">{count} times</span>",
-				"plural=one": "is your second most teamed player. You've finished together <span class=\"font-semibold text-orange-400\">{count} time</span>"
+				"plural=*": "is your second-most frequent teammate.<br>You've finished together <span class=\"font-semibold text-orange-400\">{count} times</span>",
+				"plural=one": "is your second-most frequent teammate.<br>You've finished together <span class=\"font-semibold text-orange-400\">{count} time</span>"
 			},
-			"selectors": [
-				"plural"
-			]
+			"selectors": ["plural"]
 		}
 	],
 	"format_dhms": "",
@@ -294,62 +312,42 @@
 	"title_floor_is_lava": "Floor is Lava",
 	"unit_days": [
 		{
-			"declarations": [
-				"input count",
-				"local plural = count: plural"
-			],
+			"declarations": ["input count", "local plural = count: plural"],
 			"match": {
 				"plural=*": "{count} days",
 				"plural=one": "{count} day"
 			},
-			"selectors": [
-				"plural"
-			]
+			"selectors": ["plural"]
 		}
 	],
 	"unit_maps": [
 		{
-			"declarations": [
-				"input count",
-				"local plural = count: plural"
-			],
+			"declarations": ["input count", "local plural = count: plural"],
 			"match": {
 				"plural=*": "{count} maps",
 				"plural=one": "{count} map"
 			},
-			"selectors": [
-				"plural"
-			]
+			"selectors": ["plural"]
 		}
 	],
 	"unit_times": [
 		{
-			"declarations": [
-				"input count",
-				"local plural = count: plural"
-			],
+			"declarations": ["input count", "local plural = count: plural"],
 			"match": {
 				"plural=*": "{count} times",
 				"plural=one": "{count} time"
 			},
-			"selectors": [
-				"plural"
-			]
+			"selectors": ["plural"]
 		}
 	],
 	"unit_years": [
 		{
-			"declarations": [
-				"input count",
-				"local plural = count: plural"
-			],
+			"declarations": ["input count", "local plural = count: plural"],
 			"match": {
 				"plural=*": "{count} years",
 				"plural=one": "{count} year"
 			},
-			"selectors": [
-				"plural"
-			]
+			"selectors": ["plural"]
 		}
 	]
 }
