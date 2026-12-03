@@ -1521,14 +1521,14 @@
 		</div>
 		{#if !totalCards || !cardReady || error}
 	<div
-		class="absolute inset-0 z-50 flex flex-col bg-ink/92 px-6 pt-6 pb-8 text-paper"
+		class="absolute inset-0 z-50 flex flex-col bg-ink/92 pt-6 pb-8 text-paper"
 		out:fade
 		in:fade
 	>
 		<div
 			class="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_70%_at_50%_-10%,#12233d_0%,transparent_55%)]"
 		></div>
-		<div class="flex items-baseline justify-between pr-28">
+		<div class="flex items-baseline justify-between px-6 pr-28">
 			<span class="eyebrow" style="font-size: 0.68rem" class:text-gold={!error}
 				>{m.page_happy_new_year()}</span
 			>
@@ -1536,7 +1536,10 @@
 
 		<!-- anchored, not centred: the heading must sit at the same height whether
 		     the panel below it holds an input, a player card or a progress bar -->
-		<div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+		<!-- the padding lives on the scroller, not on the panel: a scroll
+		     container clips at its padding box, so putting it outside made the
+		     panel's edge the clipping edge and cut the avatar's outer ring -->
+		<div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6">
 			<div class="mx-auto w-full max-w-sm pt-[clamp(2.5rem,22vh,10rem)]">
 				<h1
 					class="text-[clamp(2.5rem,11vw,4.25rem)] font-semibold leading-[0.9] tracking-[-0.045em]"
@@ -1664,13 +1667,15 @@
 			</div>
 		</div>
 
-		<div class="mx-auto w-full max-w-sm">
-			<p class="text-xs text-white/25">
-				{m.page_powered_by()}
-				<a class="text-white/50 transition-colors hover:text-lime" href="https://teeworlds.cn"
-					>teeworlds.cn</a
-				>
-			</p>
+		<div class="px-6">
+			<div class="mx-auto w-full max-w-sm">
+				<p class="text-xs text-white/25">
+					{m.page_powered_by()}
+					<a class="text-white/50 transition-colors hover:text-lime" href="https://teeworlds.cn"
+						>teeworlds.cn</a
+					>
+				</p>
+			</div>
 		</div>
 	</div>
 {/if}
