@@ -1667,7 +1667,7 @@
 			</div>
 		</div>
 
-		<div class="px-6">
+		<div class="px-6 pb-16">
 			<div class="mx-auto w-full max-w-sm">
 				<p class="text-xs text-white/25">
 					{m.page_powered_by()}
@@ -1770,8 +1770,10 @@
 				{/if}
 			</button>
 			<div class="flex flex-col items-start justify-center">
-				<div class="eyebrow text-white/35" style="font-size: 0.55rem">{m.page_timezone()}</div>
-				<div class="num text-[11px] text-white/70">{data.tz ?? DateTime.local().zoneName}</div>
+				<div class="eyebrow text-white/35" style="font-size: 0.5rem">{m.page_timezone()}</div>
+				<div class="num text-[10px] leading-tight text-white/70">
+					{data.tz ?? DateTime.local().zoneName}
+				</div>
 			</div>
 			<div class="relative">
 				<button
