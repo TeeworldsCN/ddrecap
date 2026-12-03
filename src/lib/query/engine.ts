@@ -1,6 +1,5 @@
 import type { MapList } from '$lib/server/fetches/maps';
 import { DateTime, Duration } from 'luxon';
-import { DDQUERY_URL } from '$lib/consts';
 
 type BindParams = (number | string | null)[] | Record<string, number | string | null>;
 
@@ -89,7 +88,8 @@ export const query = async (
 	name: string,
 	year: number,
 	tz: string,
-	progress: (progress: number) => void
+	progress: (progress: number) => void,
+	ddquery: string
 ) => {
 	progress(15);
 	// One NDJSON stream per player from ddquery: a `_player` header with the row
@@ -99,7 +99,7 @@ export const query = async (
 	// without any team rows (an unbound `?2` in ddquery killed the join), and the
 	// CDN holds a /player response for a day, so old dumps would keep arriving
 	// for players who asked before the fix. Bump this if the row format changes.
-	const res = await fetch(`${DDQUERY_URL}/player?name=${encodeURIComponent(name)}&r=2`);
+	const res = await fetch(`${ddquery}/player?name=${encodeURIComponent(name)}&r=2`);
 	if (!res.ok || !res.body) throw new Error(`player dump: HTTP ${res.status}`);
 
 	const mapLookup: Record<string, MapList[0]> = {};

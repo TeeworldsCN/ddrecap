@@ -1,6 +1,6 @@
 import { decodeAsciiURIComponent } from '$lib/link';
 import { decodeBase64Url } from '$lib/base64url';
-import { CURRENT_YEAR, DDQUERY_URL } from '$lib/consts';
+import { CURRENT_YEAR, ddqueryUrl } from '$lib/consts';
 
 export const load = async ({ url, parent }) => {
 	let year = parseInt(url.searchParams.get('y') || CURRENT_YEAR.toString());
@@ -25,8 +25,10 @@ export const load = async ({ url, parent }) => {
 
 	try {
 		// ddquery owns the data now: one tiny ladder lookup for the player's
-		// all-time points, which doubles as the "does this player exist" check
-		const r = await fetch(`${DDQUERY_URL}/points?name=${encodeURIComponent(name)}`);
+		// all-time points, which doubles as the "does this player exist" check.
+		// Ask the ddquery on this page's own CDN, so the lookup and the player
+		// dump that follows share one cache.
+		const r = await fetch(`${ddqueryUrl(url.hostname)}/points?name=${encodeURIComponent(name)}`);
 		if (r.status === 404) {
 			const error = `404 - ${name} NO RECORDS`;
 			return { year, error, tz, ...(await parent()) };
