@@ -15,8 +15,7 @@ import {
 import type { m as messages } from './paraglide/messages';
 import type { YearlyData } from './query/engine';
 import { createRng, stringHash } from './pose';
-import { getSkinData } from './stores/skins';
-import normalSkins from '$lib/normal-skins.json';
+import { getSwarmSkins } from './stores/skins';
 import type { DDStatsProfile } from '../routes/ddstats/[name]/+server';
 
 export interface CardTextItem {
@@ -1980,10 +1979,9 @@ const generateCardsInternal = async (
 		}
 	}
 
-	const skins = await getSkinData();
-
 	if (d.dt && d.dt.length >= 5) {
 		// 不同队友数量
+		const swarmSkins = await getSwarmSkins();
 		const titles = [];
 		const count = d.dt.length;
 		if (count >= 50) {
@@ -2015,8 +2013,8 @@ const generateCardsInternal = async (
 					text: m.card_distinct_teammates_verse_3()
 				}
 			],
-			swarm: skins
-				? generateSwarm(sample(normalSkins, Math.min(d.dt.length, 64)), 'skin')
+			swarm: swarmSkins.length
+				? generateSwarm(sample(swarmSkins, Math.min(d.dt.length, 64)), 'skin')
 				: undefined,
 			background: '/assets/yearly/m.png',
 			mapper: mapFormat('Mint')
