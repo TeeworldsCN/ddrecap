@@ -898,7 +898,15 @@ const generateCardsInternal = async (
 	if (d.gap && d.tr && d.gap[0] >= 45 * 86400) {
 		const days = Math.round(d.gap[0] / 86400);
 
+		// half a year away earns the return a name of its own
+		const titles = [];
+		if (days >= 180) {
+			titles.push({ bg: '#3d405b', color: '#fff', text: m.title_triumphant_return() });
+		}
+		allTitles.push(...titles);
+
 		cards.push({
+			titles,
 			content: [
 				{ type: 't', text: m.card_comeback_verse_1() },
 				{ type: 'b', text: m.unit_days({ count: days }), bg: '#fdd300', color: '#000', rotation: -3 },
