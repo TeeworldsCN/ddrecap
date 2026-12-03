@@ -15,7 +15,7 @@
 	import { DateTime } from 'luxon';
 	import { generateCards, type CardData } from '$lib/cards';
 	import { getLocale, setLocale, type Locale } from '$lib/paraglide/runtime.js';
-	import { CURRENT_YEAR } from '$lib/consts';
+	import { CURRENT_YEAR, ddqueryUrl } from '$lib/consts';
 	import {
 		beginCard,
 		press as sfxPress,
@@ -607,7 +607,9 @@
 					maps,
 					name,
 					year: data.year,
-					tz: data.tz
+					tz: data.tz,
+					// the dump should come off the same CDN this page was served from
+					ddquery: ddqueryUrl(location.hostname)
 				});
 				queryWorker.onmessage = (e) => {
 					if (e.data.type == 'progress') {
