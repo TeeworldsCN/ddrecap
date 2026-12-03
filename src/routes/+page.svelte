@@ -1265,11 +1265,14 @@
 							</div>
 						{:else if item.type == 'b'}
 							<div
-								class="stagger num w-fit max-w-full self-center rounded-[0.3em] bg-gold px-[0.55em] py-[0.12em] text-center text-[0.78em] font-extrabold leading-[1.3] text-[#231a02] shadow-[0_0.14em_0_#a98a00,0_0.35em_0.7em_rgba(0,0,0,0.5)]"
+								class="stagger num w-fit max-w-full self-center rounded-[0.3em] px-[0.55em] py-[0.12em] text-center text-[0.78em] font-extrabold leading-[1.3]"
 								style:--d="{180 + itemIndex * 110}ms"
 								class:text-nowrap={item.nr}
 								style="transform: rotate({item.rotation ?? 0}deg) translate({item.x ??
-									0}%);margin-top: {item.t ?? 0}%;margin-bottom: {item.b ?? 0}%;"
+									0}%);margin-top: {item.t ?? 0}%;margin-bottom: {item.b ?? 0}%;background: {item.bg ??
+									'#fdd300'};color: {item.color ??
+									'#231a02'};box-shadow: 0 0.14em 0 color-mix(in srgb, {item.bg ??
+									'#fdd300'} 67%, black), 0 0.35em 0.7em rgba(0,0,0,0.5);"
 							>
 								{@html item.text}
 							</div>
