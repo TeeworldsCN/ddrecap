@@ -983,8 +983,9 @@
 	let snowAnimation: SnowWebGL | null = null;
 	let snowCanvas: HTMLCanvasElement | null = $state(null);
 
-	// Check if current card is second to last
-	let isSecondToLastCard = $derived(totalCards && currentCard === totalCards.cards.length - 2);
+	// the snow falls on the closing card, which is now the last one (the
+	// greeting card it used to belong to is gone)
+	let isLastCard = $derived(totalCards && currentCard === totalCards.cards.length - 1);
 
 	// Handle snow animation based on card position
 	$effect(() => {
@@ -997,7 +998,7 @@
 		}
 
 		// Control start/stop based on card position
-		if (isSecondToLastCard) {
+		if (isLastCard) {
 			snowAnimation.start();
 		} else {
 			snowAnimation.stop();

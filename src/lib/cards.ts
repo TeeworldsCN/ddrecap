@@ -2097,24 +2097,6 @@ const generateCardsInternal = async (
 		});
 	}
 
-	// 新年快乐
-	cards.push({
-		content: [
-			{
-				type: 'b',
-				bg: '#A00F2A',
-				color: '#fff',
-				text: m.page_happy_new_year(),
-				rotation: 8
-			}
-		],
-		l: 45,
-		b: 80,
-		noBackdrop: true,
-		background:
-			data.name === 'nameless tee' ? '/assets/yearly/year-b.png' : '/assets/yearly/year.png'
-	});
-
 	// 分享
 	cards.push({
 		format: 'share',
