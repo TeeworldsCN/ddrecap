@@ -130,6 +130,11 @@
 		backFootPosition: '9%, 12%'
 	};
 
+	// how many cards either side of the current one keep the animated
+	// "past"/"future" pose. Everything further away sits still: restyling and
+	// animating twenty-eight cards on every flip was most of the jank.
+	const NEAR = 1;
+
 	const easeInOut = (t: number) => {
 		return t < 0.5 ? 4 * t * t * t : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1;
 	};
@@ -177,12 +182,25 @@
 		}
 	};
 
+	// Card geometry does not change while the deck moves, so measure it once and
+	// remember it. Reading `offsetTop` inside the key handler forced a sync
+	// style+layout of all twenty-eight cards (16ms) before the flip even started.
+	let deckGeometry: { tops: number[]; height: number } | null = null;
+	const forgetDeckGeometry = () => {
+		deckGeometry = null;
+	};
+	const measureDeck = () => {
+		const cards = Array.from(document.querySelectorAll<HTMLElement>('.deck .card'));
+		if (!cards.length) return;
+		deckGeometry = { tops: cards.map((card) => card.offsetTop), height: cards[0].clientHeight };
+	};
+
 	const scrollToCard = (id: number, totalTime: number = 760, easing = settle) => {
-		const card = document.querySelector(`#card-${id}`) as HTMLDivElement;
-		if (scrollRoot && card) {
-			const targetTop = card.offsetTop - (window.innerHeight - card.clientHeight) / 2;
-			scorllToPos(targetTop, totalTime);
-		}
+		if (!scrollRoot) return;
+		if (!deckGeometry) measureDeck();
+		const top = deckGeometry?.tops[id];
+		if (top == null) return;
+		scorllToPos(top - (window.innerHeight - deckGeometry!.height) / 2, totalTime);
 	};
 
 	// Every cue a card owns is scheduled the moment it becomes current, with the
@@ -382,11 +400,120 @@
 		timer = null;
 	};
 
+	// The year as a ring, on a canvas. It used to be 365 <line> elements, each
+	// with its own opacity transition — one animated layer per day, which is
+	// what made this card the heaviest to move. Same geometry, same colours,
+	// same 1.8s sweep, drawn in one place.
+	const ringPainter: Action<HTMLCanvasElement, { day: number[]; show: boolean }> = (
+		canvas,
+		params
+	) => {
+		let current = params;
+		let frame = 0;
+		let started = 0;
+
+		/** expo out, the curve the CSS ring used */
+		const ease = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+
+		const paint = (now: number) => {
+			const ctx = canvas.getContext('2d');
+			if (!ctx) return;
+			const size = canvas.clientWidth || 512;
+			const dpr = Math.min(2, window.devicePixelRatio || 1);
+			const want = Math.round(size * dpr);
+			if (canvas.width !== want) {
+				canvas.width = want;
+				canvas.height = want;
+			}
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			ctx.clearRect(0, 0, size, size);
+
+			const scale = size / 512;
+			const centre = 256 * scale;
+			const elapsed = current.show ? now - started : 0;
+
+			// the dark plate under the ticks, in over 520ms
+			const disc = current.show ? ease(Math.min(1, elapsed / 520)) : 0;
+			if (disc > 0) {
+				ctx.globalAlpha = disc;
+				ctx.fillStyle = 'rgba(6,9,14,0.62)';
+				ctx.beginPath();
+				ctx.arc(centre, centre, 240 * scale, 0, Math.PI * 2);
+				ctx.fill();
+			}
+
+			const day = current.day;
+			const n = day.length || 1;
+			ctx.lineCap = 'round';
+			ctx.lineWidth = 3 * scale;
+
+			// group by colour and alpha bucket: 365 individual strokes with a
+			// state change each would defeat the point of moving this off the DOM
+			const buckets = new Map<string, number[]>();
+			for (let i = 0; i < day.length; i++) {
+				const count = day[i];
+				// one day fades in over 300ms, starting along the sweep
+				const delay = (i * 1800) / n;
+				const fade = current.show ? Math.min(1, Math.max(0, (elapsed - delay) / 300)) : 0;
+				if (fade <= 0) continue;
+				const target = count > 0 ? 1 : 0.09;
+				const alpha = Math.round(fade * target * 16) / 16;
+				if (alpha <= 0) continue;
+				const colour =
+					count === 0 ? '#ffffff' : count < 3 ? '#b99a00' : count < 6 ? '#fdd300' : '#fff6c0';
+				const key = `${colour}|${alpha}`;
+				const list = buckets.get(key);
+				if (list) list.push(i);
+				else buckets.set(key, [i]);
+			}
+
+			for (const [key, indexes] of buckets) {
+				const [colour, alpha] = key.split('|');
+				ctx.globalAlpha = Number(alpha);
+				ctx.strokeStyle = colour;
+				ctx.beginPath();
+				for (const i of indexes) {
+					const angle = (i * 2 * Math.PI) / n - Math.PI / 2;
+					const cos = Math.cos(angle);
+					const sin = Math.sin(angle);
+					ctx.moveTo(centre + cos * 206 * scale, centre + sin * 206 * scale);
+					ctx.lineTo(centre + cos * 234 * scale, centre + sin * 234 * scale);
+				}
+				ctx.stroke();
+			}
+
+			const total = current.show ? 1800 + 300 : 520;
+			if (elapsed < total) frame = requestAnimationFrame(paint);
+			else frame = 0;
+		};
+
+		const restart = () => {
+			cancelAnimationFrame(frame);
+			frame = 0;
+			// with reduced motion the ring simply is there, fully drawn
+			const skip = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1e6 : 0;
+			started = performance.now() - skip;
+			paint(started);
+		};
+
+		restart();
+		return {
+			update: (next: { day: number[]; show: boolean }) => {
+				if (next.day !== current.day) current = next;
+				else if (next.show === current.show) return;
+				else current = next;
+				restart();
+			},
+			destroy: () => cancelAnimationFrame(frame)
+		};
+	};
+
 	const resizeListener: Action<Element, { active: boolean }> = (element, params) => {
 		let observer: ResizeObserver | null = null;
 		const activate = () => {
 			if (typeof ResizeObserver !== 'undefined') {
 				observer = new ResizeObserver(() => {
+					forgetDeckGeometry();
 					const width = element.clientWidth;
 					if (width < maxWidth) {
 						fontSize = refFontSize * (width / maxWidth);
@@ -571,12 +698,21 @@
 	let dragStart = 0;
 	let draggingPointer = null as number | null;
 
+	// anything pressable that sits over the deck — change name, sound, the
+	// timezone menu, the coffee link — owns its own tap. Without this the press
+	// also counted as a tap on the card and flipped the copy shut underneath.
+	const onControl = (target: EventTarget | null) =>
+		!!(target as Element | null)?.closest?.(
+			'a, button, input, textarea, select, label, summary, [role="button"], [data-own-tap]'
+		);
+
 	const onPointerDown = (ev: PointerEvent) => {
 		if (startAnimation) return;
 		if (draggingPointer) return;
 
 		// only accept left click
 		if (ev.pointerType == 'mouse' && ev.button != 0) return;
+		if (onControl(ev.target)) return;
 
 		const card = document.querySelector(`#card-${currentCard}`) as HTMLDivElement;
 		if (card) {
@@ -847,8 +983,9 @@
 	let snowAnimation: SnowWebGL | null = null;
 	let snowCanvas: HTMLCanvasElement | null = $state(null);
 
-	// Check if current card is second to last
-	let isSecondToLastCard = $derived(totalCards && currentCard === totalCards.cards.length - 2);
+	// the snow falls on the closing card, which is now the last one (the
+	// greeting card it used to belong to is gone)
+	let isLastCard = $derived(totalCards && currentCard === totalCards.cards.length - 1);
 
 	// Handle snow animation based on card position
 	$effect(() => {
@@ -861,7 +998,7 @@
 		}
 
 		// Control start/stop based on card position
-		if (isSecondToLastCard) {
+		if (isLastCard) {
 			snowAnimation.start();
 		} else {
 			snowAnimation.stop();
@@ -918,8 +1055,9 @@
 		style:--tilt="{tilt}deg"
 		class:is-current={id == currentCard}
 		class:is-revealed={deckRevealed && showContent && id == currentCard}
-		class:is-past={id < currentCard}
-		class:is-future={id > currentCard}
+		class:is-past={id < currentCard && currentCard - id <= NEAR}
+		class:is-future={id > currentCard && id - currentCard <= NEAR}
+		class:is-far={Math.abs(id - currentCard) > NEAR}
 		class:near={Math.abs(id - currentCard) <= 1}
 		class:z-10={id == currentCard}
 	>
@@ -985,6 +1123,17 @@
 	</div>
 {/snippet}
 
+{#snippet caseName(text: string, name: string)}
+	<!-- player names are case-sensitive, so a label that is otherwise set in
+	     caps hands the name back its own capitalisation -->
+	{#if name && text.includes(name)}
+		{#each text.split(name) as part, i}{#if i > 0}<span class="normal-case">{name}</span
+				>{/if}{part}{/each}
+	{:else}
+		{text}
+	{/if}
+{/snippet}
+
 {#snippet regularFormat(id: number, card: CardData)}
 	{@const isArt = card.noBackdrop === true || card.format === 'share'}
 	<div class="flex h-full w-full items-center justify-center text-[0.8em]">
@@ -992,29 +1141,11 @@
 			{#if card.ring}
 				<!-- the year as a ring: one tick per day, brighter where more was
 				     finished, so the gaps read before the text explains them -->
-				<svg class="absolute inset-0 h-full w-full" viewBox="0 0 512 512" aria-hidden="true">
-					<circle class="ring-disc" cx="256" cy="256" r="240" fill="rgba(6,9,14,0.62)" />
-					{#each card.ring as count, i}
-						<line
-							x1="256"
-							y1="22"
-							x2="256"
-							y2="50"
-							stroke-width="3"
-							stroke-linecap="round"
-							transform="rotate({(i * 360) / (card.ring.length || 1)} 256 256)"
-							class="ring-tick"
-							style="--d:{(i * 1800) / (card.ring.length || 1)}ms; --o:{count > 0 ? 1 : 0.09}"
-							stroke={count === 0
-								? '#ffffff'
-								: count < 3
-									? '#b99a00'
-									: count < 6
-										? '#fdd300'
-										: '#fff6c0'}
-						/>
-					{/each}
-				</svg>
+				<canvas
+					class="pointer-events-none absolute inset-0 h-full w-full"
+					use:ringPainter={{ day: card.ring, show: showContent && id == currentCard && deckRevealed }}
+					aria-hidden="true"
+				></canvas>
 			{/if}
 			{#if card.share}
 				{@const total = Math.max(1, card.share[0] + card.share[1])}
@@ -1134,11 +1265,14 @@
 							</div>
 						{:else if item.type == 'b'}
 							<div
-								class="stagger num w-fit max-w-full self-center rounded-[0.3em] bg-gold px-[0.55em] py-[0.12em] text-center text-[0.78em] font-extrabold leading-[1.3] text-[#231a02] shadow-[0_0.14em_0_#a98a00,0_0.35em_0.7em_rgba(0,0,0,0.5)]"
+								class="stagger num w-fit max-w-full self-center rounded-[0.3em] px-[0.55em] py-[0.12em] text-center text-[0.78em] font-extrabold leading-[1.3]"
 								style:--d="{180 + itemIndex * 110}ms"
 								class:text-nowrap={item.nr}
 								style="transform: rotate({item.rotation ?? 0}deg) translate({item.x ??
-									0}%);margin-top: {item.t ?? 0}%;margin-bottom: {item.b ?? 0}%;"
+									0}%);margin-top: {item.t ?? 0}%;margin-bottom: {item.b ?? 0}%;background: {item.bg ??
+									'#fdd300'};color: {item.color ??
+									'#231a02'};box-shadow: 0 0.14em 0 color-mix(in srgb, {item.bg ??
+									'#fdd300'} 67%, black), 0 0.35em 0.7em rgba(0,0,0,0.5);"
 							>
 								{@html item.text}
 							</div>
@@ -1214,7 +1348,7 @@
 			>
 				<div class="w-full border-b border-white/10 px-[2%] py-[1.2%] text-center">
 					<span class="eyebrow text-white/70" style="font-size: 0.9em">
-						{m.page_badges_for({ year: data.year, name: data.name! })}
+						{@render caseName(m.page_badges_for({ year: data.year, name: data.name! }), data.name!)}
 					</span>
 				</div>
 
@@ -1306,7 +1440,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 {#key pageKey}
-	<div class="fixed top-0 right-0 bottom-0 left-0 overflow-hidden">
+	<div class="fixed top-0 right-0 bottom-0 left-0">
 		<div class="ambient" aria-hidden="true">
 			<div class="ambient-glow ambient-glow-a"></div>
 			<div class="ambient-glow ambient-glow-b"></div>
@@ -1319,7 +1453,7 @@
 		<canvas bind:this={snowCanvas} class="fixed top-0 left-0 w-full h-full pointer-events-none z-15"
 		></canvas>
 		<div
-			class="absolute h-full w-full touch-none"
+			class="absolute h-full w-full overflow-hidden touch-none"
 			onpointerdown={onPointerDown}
 			onpointermove={onPointerMove}
 			onpointerup={onPointerUp}
@@ -1346,7 +1480,10 @@
 					class:-translate-y-100={isShareCard}
 				>
 					<div class="eyebrow text-white/45" style="font-size: 0.68rem">
-						{m.page_ddnet_recap_for({ year: data.year, player: data.player.name })}
+						{@render caseName(
+							m.page_ddnet_recap_for({ year: data.year, player: data.player.name }),
+							data.player.name
+						)}
 					</div>
 				</div>
 
@@ -1388,14 +1525,14 @@
 		</div>
 		{#if !totalCards || !cardReady || error}
 	<div
-		class="absolute inset-0 z-50 flex flex-col bg-ink/92 px-6 pt-6 pb-8 text-paper"
+		class="absolute inset-0 z-50 flex flex-col bg-ink/92 pt-6 pb-8 text-paper"
 		out:fade
 		in:fade
 	>
 		<div
 			class="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_70%_at_50%_-10%,#12233d_0%,transparent_55%)]"
 		></div>
-		<div class="flex items-baseline justify-between pr-28">
+		<div class="flex items-baseline justify-between px-6 pr-28">
 			<span class="eyebrow" style="font-size: 0.68rem" class:text-gold={!error}
 				>{m.page_happy_new_year()}</span
 			>
@@ -1403,7 +1540,10 @@
 
 		<!-- anchored, not centred: the heading must sit at the same height whether
 		     the panel below it holds an input, a player card or a progress bar -->
-		<div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+		<!-- the padding lives on the scroller, not on the panel: a scroll
+		     container clips at its padding box, so putting it outside made the
+		     panel's edge the clipping edge and cut the avatar's outer ring -->
+		<div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6">
 			<div class="mx-auto w-full max-w-sm pt-[clamp(2.5rem,22vh,10rem)]">
 				<h1
 					class="text-[clamp(2.5rem,11vw,4.25rem)] font-semibold leading-[0.9] tracking-[-0.045em]"
@@ -1447,7 +1587,7 @@
 				{:else if data.player}
 					<div class="mt-7 flex items-center gap-4">
 						<div
-							class="relative grid h-16 w-16 shrink-0 place-items-center rounded-[0.55em] bg-[#0b0f16]/85 p-1.5 ring-1 ring-gold/30 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_0.4em_1em_-0.4em_rgba(0,0,0,0.9)]"
+							class="relative grid h-16 w-16 shrink-0 place-items-center rounded-[0.55em] bg-[#0b0f16]/85 p-2 ring-1 ring-gold/30 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_0.4em_1em_-0.4em_rgba(0,0,0,0.9)]"
 						>
 							<TeeRender className="h-full w-full" skin={profile.skin} />
 						</div>
@@ -1531,13 +1671,15 @@
 			</div>
 		</div>
 
-		<div class="mx-auto w-full max-w-sm">
-			<p class="text-xs text-white/25">
-				{m.page_powered_by()}
-				<a class="text-white/50 transition-colors hover:text-lime" href="https://teeworlds.cn"
-					>teeworlds.cn</a
-				>
-			</p>
+		<div class="px-6 pb-16">
+			<div class="mx-auto w-full max-w-sm">
+				<p class="text-xs text-white/25">
+					{m.page_powered_by()}
+					<a class="text-white/50 transition-colors hover:text-lime" href="https://teeworlds.cn"
+						>teeworlds.cn</a
+					>
+				</p>
+			</div>
 		</div>
 	</div>
 {/if}
@@ -1632,8 +1774,10 @@
 				{/if}
 			</button>
 			<div class="flex flex-col items-start justify-center">
-				<div class="eyebrow text-white/35" style="font-size: 0.55rem">{m.page_timezone()}</div>
-				<div class="num text-[11px] text-white/70">{data.tz ?? DateTime.local().zoneName}</div>
+				<div class="eyebrow text-white/35" style="font-size: 0.5rem">{m.page_timezone()}</div>
+				<div class="num text-[10px] leading-tight text-white/70">
+					{data.tz ?? DateTime.local().zoneName}
+				</div>
 			</div>
 			<div class="relative">
 				<button
@@ -1752,6 +1896,75 @@
 		opacity: 0.14;
 	}
 
+	/* out of the window: no transition at all, so nothing off-screen is
+	   re-styled or re-rasterised while the deck moves */
+	.card.is-far {
+		transform: translate3d(0, 34%, 0) scale(0.78);
+		opacity: 0.06;
+		transition: none;
+	}
+
+	/* style containment so a card's own class flip cannot invalidate its
+	   twenty-seven siblings */
+	.card {
+		contain: layout style;
+	}
+
+	/* Firefox re-rasterises every layer whose raster scale moved once a
+	   transform transition settles — on Android that lands as a single frame
+	   with 120-odd TextureCacheAlloc calls, and the card plus its backdrop are
+	   big enough to be tiled, so it is a visible stall. There the depth (scale
+	   and tilt) is applied at once and only the travel and the fade are
+	   animated: no layer ever changes its raster scale mid flight, so nothing
+	   has to be re-rasterised when the card lands. */
+	@supports (-moz-appearance: none) {
+		.card {
+			transform: none;
+			transition:
+				translate 900ms cubic-bezier(0.2, 1, 0.28, 1),
+				opacity 600ms var(--ease-expo);
+		}
+
+		.card.is-current {
+			translate: none;
+			scale: 1;
+			rotate: 0deg;
+			opacity: 1;
+			transition-timing-function: cubic-bezier(0.16, 1.25, 0.3, 1);
+		}
+
+		.card.is-past {
+			translate: -2% -18%;
+			rotate: calc(var(--tilt) * -1.4);
+			scale: 0.82;
+			opacity: 0.14;
+		}
+
+		.card.is-future {
+			translate: 2% 18%;
+			rotate: calc(var(--tilt) * 1.4);
+			scale: 0.86;
+			opacity: 0.14;
+		}
+
+		.card.is-far {
+			translate: 0 34%;
+			rotate: 0deg;
+			scale: 0.78;
+			opacity: 0.06;
+			transition: none;
+		}
+
+		/* the art sits at one fixed size: the parallax drift is what used to
+		   move its scale about, and a layer that never rescales is never
+		   re-rasterised. Departing cards are at 14% by then, so the missing
+		   drift is invisible. */
+		.card-bg {
+			transform: scale(1.02);
+			transition: none;
+		}
+	}
+
 	/* below the fold: the next one waits, small and tipped the other way */
 	.card.is-future {
 		transform: translate3d(2%, 18%, 0) rotate(calc(var(--tilt) * 1.4)) scale(0.86);
@@ -1849,25 +2062,6 @@
 
 	/* charts drawn inside the card. Delays are only carried on the way in, so
 	   tapping to hide clears the whole thing at once instead of unwinding it. */
-	.ring-disc {
-		opacity: 0;
-		transition: opacity 520ms var(--ease-expo);
-	}
-
-	.card.is-revealed .ring-disc {
-		opacity: 1;
-	}
-
-	.ring-tick {
-		opacity: 0;
-		transition: opacity 300ms linear;
-	}
-
-	.card.is-revealed .ring-tick {
-		opacity: var(--o, 1);
-		transition-delay: var(--d, 0ms);
-	}
-
 	.arc {
 		stroke-dashoffset: var(--len, 0);
 		transition: stroke-dashoffset 820ms var(--ease-expo);

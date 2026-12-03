@@ -189,8 +189,10 @@ const generateCardsInternal = async (
 	const bgMap = (name: string) =>
 		maps?.find((map) => map.name == name)?.thumbnail || '/assets/yearly/bif.png';
 
+	// map names and mappers are spelled the way their authors spelled them, so
+	// this line opts out of the uppercase the eyebrow label around it asks for
 	const mapFormat = (map: string) => {
-		return `${escapeHTML(map)} <span class="text-[0.8em] text-gray-300">by <span class="font-semibold text-white">${escapeHTML(getMapper(map))}</span></span>`;
+		return `<span class="normal-case">${escapeHTML(map)}</span> <span class="normal-case text-[0.8em] text-gray-300">by <span class="font-semibold text-white">${escapeHTML(getMapper(map))}</span></span>`;
 	};
 
 	const seed = stringHash(data.name);
@@ -1793,8 +1795,25 @@ const generateCardsInternal = async (
 			b: 34,
 			content: [
 				{ type: 't', text: m.card_pb_verse_1() },
-				{ type: 'b', text: m.unit_times({ count: times }), bg: '#f1faee', color: '#000', rotation: -2 },
-				{ type: 't', text: m.card_pb_verse_2({ maps: mapsImproved }) },
+				// a record usually falls once per map, and then "9 times on 9 maps"
+				// reads like a stutter — say it once, and only split it when the
+				// counts actually differ
+				times === mapsImproved
+					? {
+							type: 'b',
+							text: m.card_pb_verse_2({ maps: mapsImproved }),
+							bg: '#f1faee',
+							color: '#000',
+							rotation: -2
+						}
+					: {
+							type: 'b',
+							text: m.unit_times({ count: times }),
+							bg: '#f1faee',
+							color: '#000',
+							rotation: -2
+						},
+				{ type: 't', text: times === mapsImproved ? '' : m.card_pb_verse_2({ maps: mapsImproved }) },
 				{ type: 't', text: m.card_pb_verse_3({ maps: firstMaps }) }
 			],
 			background: '/assets/yearly/g.png',
@@ -2077,24 +2096,6 @@ const generateCardsInternal = async (
 			mapper: mapFormat(d.map[0])
 		});
 	}
-
-	// 新年快乐
-	cards.push({
-		content: [
-			{
-				type: 'b',
-				bg: '#A00F2A',
-				color: '#fff',
-				text: m.page_happy_new_year(),
-				rotation: 8
-			}
-		],
-		l: 45,
-		b: 80,
-		noBackdrop: true,
-		background:
-			data.name === 'nameless tee' ? '/assets/yearly/year-b.png' : '/assets/yearly/year.png'
-	});
 
 	// 分享
 	cards.push({
