@@ -1904,6 +1904,61 @@
 		contain: layout style;
 	}
 
+	/* Firefox re-rasterises every layer whose raster scale moved once a
+	   transform transition settles — on Android that lands as a single frame
+	   with 120-odd TextureCacheAlloc calls, and the card plus its backdrop are
+	   big enough to be tiled, so it is a visible stall. There the depth (scale
+	   and tilt) is applied at once and only the travel and the fade are
+	   animated: no layer ever changes its raster scale mid flight, so nothing
+	   has to be re-rasterised when the card lands. */
+	@supports (-moz-appearance: none) {
+		.card {
+			transform: none;
+			transition:
+				translate 900ms cubic-bezier(0.2, 1, 0.28, 1),
+				opacity 600ms var(--ease-expo);
+		}
+
+		.card.is-current {
+			translate: none;
+			scale: 1;
+			rotate: 0deg;
+			opacity: 1;
+			transition-timing-function: cubic-bezier(0.16, 1.25, 0.3, 1);
+		}
+
+		.card.is-past {
+			translate: -2% -18%;
+			rotate: calc(var(--tilt) * -1.4);
+			scale: 0.82;
+			opacity: 0.14;
+		}
+
+		.card.is-future {
+			translate: 2% 18%;
+			rotate: calc(var(--tilt) * 1.4);
+			scale: 0.86;
+			opacity: 0.14;
+		}
+
+		.card.is-far {
+			translate: 0 34%;
+			rotate: 0deg;
+			scale: 0.78;
+			opacity: 0.06;
+			transition: none;
+		}
+
+		/* the art sits at one fixed size: the parallax drift is what used to
+		   move its scale about, and a layer that never rescales is never
+		   re-rasterised. Departing cards are at 14% by then, so the missing
+		   drift is invisible. */
+		.card-bg {
+			transform: scale(1.02);
+			transition: none;
+		}
+	}
+
 	/* below the fold: the next one waits, small and tipped the other way */
 	.card.is-future {
 		transform: translate3d(2%, 18%, 0) rotate(calc(var(--tilt) * 1.4)) scale(0.86);
