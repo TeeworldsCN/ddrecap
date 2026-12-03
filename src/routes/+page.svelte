@@ -698,12 +698,21 @@
 	let dragStart = 0;
 	let draggingPointer = null as number | null;
 
+	// anything pressable that sits over the deck — change name, sound, the
+	// timezone menu, the coffee link — owns its own tap. Without this the press
+	// also counted as a tap on the card and flipped the copy shut underneath.
+	const onControl = (target: EventTarget | null) =>
+		!!(target as Element | null)?.closest?.(
+			'a, button, input, textarea, select, label, summary, [role="button"], [data-own-tap]'
+		);
+
 	const onPointerDown = (ev: PointerEvent) => {
 		if (startAnimation) return;
 		if (draggingPointer) return;
 
 		// only accept left click
 		if (ev.pointerType == 'mouse' && ev.button != 0) return;
+		if (onControl(ev.target)) return;
 
 		const card = document.querySelector(`#card-${currentCard}`) as HTMLDivElement;
 		if (card) {
@@ -1427,7 +1436,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 {#key pageKey}
-	<div class="fixed top-0 right-0 bottom-0 left-0 overflow-hidden">
+	<div class="fixed top-0 right-0 bottom-0 left-0">
 		<div class="ambient" aria-hidden="true">
 			<div class="ambient-glow ambient-glow-a"></div>
 			<div class="ambient-glow ambient-glow-b"></div>
@@ -1440,7 +1449,7 @@
 		<canvas bind:this={snowCanvas} class="fixed top-0 left-0 w-full h-full pointer-events-none z-15"
 		></canvas>
 		<div
-			class="absolute h-full w-full touch-none"
+			class="absolute h-full w-full overflow-hidden touch-none"
 			onpointerdown={onPointerDown}
 			onpointermove={onPointerMove}
 			onpointerup={onPointerUp}
@@ -1571,7 +1580,7 @@
 				{:else if data.player}
 					<div class="mt-7 flex items-center gap-4">
 						<div
-							class="relative grid h-16 w-16 shrink-0 place-items-center rounded-[0.55em] bg-[#0b0f16]/85 p-1.5 ring-1 ring-gold/30 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_0.4em_1em_-0.4em_rgba(0,0,0,0.9)]"
+							class="relative grid h-16 w-16 shrink-0 place-items-center rounded-[0.55em] bg-[#0b0f16]/85 p-2 ring-1 ring-gold/30 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_0.4em_1em_-0.4em_rgba(0,0,0,0.9)]"
 						>
 							<TeeRender className="h-full w-full" skin={profile.skin} />
 						</div>
