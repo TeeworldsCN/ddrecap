@@ -1113,6 +1113,17 @@
 	</div>
 {/snippet}
 
+{#snippet caseName(text: string, name: string)}
+	<!-- player names are case-sensitive, so a label that is otherwise set in
+	     caps hands the name back its own capitalisation -->
+	{#if name && text.includes(name)}
+		{#each text.split(name) as part, i}{#if i > 0}<span class="normal-case">{name}</span
+				>{/if}{part}{/each}
+	{:else}
+		{text}
+	{/if}
+{/snippet}
+
 {#snippet regularFormat(id: number, card: CardData)}
 	{@const isArt = card.noBackdrop === true || card.format === 'share'}
 	<div class="flex h-full w-full items-center justify-center text-[0.8em]">
@@ -1324,7 +1335,7 @@
 			>
 				<div class="w-full border-b border-white/10 px-[2%] py-[1.2%] text-center">
 					<span class="eyebrow text-white/70" style="font-size: 0.9em">
-						{m.page_badges_for({ year: data.year, name: data.name! })}
+						{@render caseName(m.page_badges_for({ year: data.year, name: data.name! }), data.name!)}
 					</span>
 				</div>
 
@@ -1456,7 +1467,10 @@
 					class:-translate-y-100={isShareCard}
 				>
 					<div class="eyebrow text-white/45" style="font-size: 0.68rem">
-						{m.page_ddnet_recap_for({ year: data.year, player: data.player.name })}
+						{@render caseName(
+							m.page_ddnet_recap_for({ year: data.year, player: data.player.name }),
+							data.player.name
+						)}
 					</div>
 				</div>
 

@@ -189,8 +189,10 @@ const generateCardsInternal = async (
 	const bgMap = (name: string) =>
 		maps?.find((map) => map.name == name)?.thumbnail || '/assets/yearly/bif.png';
 
+	// map names and mappers are spelled the way their authors spelled them, so
+	// this line opts out of the uppercase the eyebrow label around it asks for
 	const mapFormat = (map: string) => {
-		return `${escapeHTML(map)} <span class="text-[0.8em] text-gray-300">by <span class="font-semibold text-white">${escapeHTML(getMapper(map))}</span></span>`;
+		return `<span class="normal-case">${escapeHTML(map)}</span> <span class="normal-case text-[0.8em] text-gray-300">by <span class="font-semibold text-white">${escapeHTML(getMapper(map))}</span></span>`;
 	};
 
 	const seed = stringHash(data.name);
