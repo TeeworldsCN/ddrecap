@@ -645,7 +645,8 @@ FROM race JOIN YearMapTimes ON race.Map = YearMapTimes.Map AND race.Timestamp < 
 		// the record is the longest stretch of time, not the most maps: a 14 hour
 		// evening spent on four hard maps is the story worth telling
 		const settle = (c: typeof cur) => {
-			if (!c || c.runs.length < 3) return;
+			// three finishes inside an hour is an evening, not a sitting worth a card
+			if (!c || c.runs.length < 3 || c.end - c.start < 3600) return;
 			const span = c.end - c.start;
 			if (!bs || span > bs[3] - bs[2] || (span === bs[3] - bs[2] && c.maps.size > bs[0])) {
 				bs = [c.maps.size, c.runs.length, c.start, c.end];

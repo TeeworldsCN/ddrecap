@@ -951,7 +951,8 @@ const generateCardsInternal = async (
 					rotation: 3
 				},
 				{ type: 't', text: m.card_session_verse_2({ date: date(new Date(start * 1000), tz, locale) }) },
-				{ type: 't', text: m.card_session_verse_3({ maps }) }
+				// three finishes on one map is not "three different maps"
+				...(maps > 1 ? [{ type: 't' as const, text: m.card_session_verse_3({ maps }) }] : [])
 			],
 			background: '/assets/yearly/abyss.png',
 			mapper: mapFormat('Abyss')
