@@ -120,6 +120,51 @@ export function unlock() {
 	if (ctx.state !== 'running') void ctx.resume();
 }
 
+const keyOf = (job: Job) => (job.semis === 0 ? job.name : `${job.name}@${job.semis}`);
+
+/* ------------------------------------------------------------ off-thread it */
+
+type Reply = { id: number; sr: number; takes: { L: Float32Array; R: Float32Array }[] };
+
+let worker: Worker | null = null;
+let workerFailed = false;
+const jobs = new Map<number, Job>();
+let nextId = 1;
+
+function ensureWorker() {
+	if (worker || workerFailed || typeof Worker === 'undefined') return worker;
+	try {
+		worker = new Worker(new URL('./sfx-worker.ts', import.meta.url), { type: 'module' });
+	} catch {
+		workerFailed = true;
+		return null;
+	}
+	worker.onmessage = (event: MessageEvent<Reply>) => {
+		const { id, takes } = event.data;
+		const job = jobs.get(id);
+		jobs.delete(id);
+		if (job && ctx) {
+			const buffersFor: AudioBuffer[] = takes.map((cue) => {
+				const buffer = ctx!.createBuffer(2, cue.L.length, event.data.sr);
+				buffer.getChannelData(0).set(cue.L);
+				buffer.getChannelData(1).set(cue.R);
+				return buffer;
+			});
+			buffers.set(keyOf(job), buffersFor);
+		}
+		rendering = false;
+		pump();
+	};
+	worker.onerror = () => {
+		workerFailed = true;
+		worker = null;
+		jobs.clear();
+		rendering = false;
+	};
+	return worker;
+}
+
+/** used only when the page has no worker to render on */
 const idle = (fn: () => void) => {
 	const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: object) => void })
 		.requestIdleCallback;
@@ -127,35 +172,51 @@ const idle = (fn: () => void) => {
 	else setTimeout(fn, 32);
 };
 
-const keyOf = (job: Job) => (job.semis === 0 ? job.name : `${job.name}@${job.semis}`);
+function renderLocally(job: Job) {
+	const { name, semis } = job;
+	const cue = CUES[name] as Cue;
+	const built: AudioBuffer[] = [];
+	for (let i = 0; i < TAKES; i++) {
+		const rendered = renderSfx(
+			cue.kind,
+			{
+				...cue.opts,
+				variant: cue.variant,
+				pitch: (cue.opts?.pitch ?? 0) + semis,
+				seed: 1 + i * 7919 + 17
+			},
+			48000
+		);
+		const buffer = ctx!.createBuffer(2, rendered.L.length, rendered.sr);
+		buffer.getChannelData(0).set(rendered.L);
+		buffer.getChannelData(1).set(rendered.R);
+		built.push(buffer);
+	}
+	buffers.set(keyOf(job), built);
+	rendering = false;
+	pump();
+}
 
-/** render the queue one cue at a time, never two in the same frame */
+/** render the queue one cue at a time, on the worker */
 function pump() {
+	if (rendering) return;
 	const job = queue.find((entry) => !buffers.has(keyOf(entry)));
 	if (!job) return;
-	idle(() => {
-		const { name, semis } = job;
-		const cue = CUES[name] as Cue;
-		const takes: AudioBuffer[] = [];
-		for (let i = 0; i < TAKES; i++) {
-			const rendered = renderSfx(
-				cue.kind,
-				{
-					...cue.opts,
-					variant: cue.variant,
-					pitch: (cue.opts?.pitch ?? 0) + semis,
-					seed: 1 + i * 7919 + 17
-				},
-				48000
-			);
-			const buffer = ctx!.createBuffer(2, rendered.L.length, rendered.sr);
-			buffer.getChannelData(0).set(rendered.L);
-			buffer.getChannelData(1).set(rendered.R);
-			takes.push(buffer);
-		}
-		buffers.set(keyOf(job), takes);
-		rendering = false;
-		pump();
+	rendering = true;
+	const worker = ensureWorker();
+	if (!worker) {
+		idle(() => renderLocally(job));
+		return;
+	}
+	const cue = CUES[job.name] as Cue;
+	const id = nextId++;
+	jobs.set(id, job);
+	worker.postMessage({
+		id,
+		kind: cue.kind,
+		opts: { ...cue.opts, variant: cue.variant, pitch: (cue.opts?.pitch ?? 0) + job.semis },
+		sr: 48000,
+		takes: TAKES
 	});
 }
 
@@ -165,19 +226,13 @@ function play(name: CueName, when = 0, gainScale = 1, semis = 0, steady = false)
 	const key = semis === 0 ? name : `${name}@${semis}`;
 	const takes = buffers.get(key);
 	if (!takes) {
-		// not rendered yet: render now so the first hit is not silent
-		const cue = CUES[name] as Cue;
-		const rendered = renderSfx(
-			cue.kind,
-			{ ...cue.opts, variant: cue.variant, pitch: (cue.opts?.pitch ?? 0) + semis, seed: 1 },
-			48000
-		);
-		const buffer = ctx.createBuffer(2, rendered.L.length, rendered.sr);
-		buffer.getChannelData(0).set(rendered.L);
-		buffer.getChannelData(1).set(rendered.R);
-		buffers.set(key, [buffer]);
-		// a transposed take is rendered on demand and kept, not queued
-		return play(name, when, gainScale, semis, steady);
+		// not rendered yet: don't render it here — that used to be 160ms of
+		// arithmetic on the frame the badge appeared. Ask for it next, stay quiet.
+		if (!queue.some((entry) => keyOf(entry) === key)) {
+			queue.unshift({ name, semis });
+			pump();
+		}
+		return;
 	}
 
 	const cue = CUES[name] as Cue;
